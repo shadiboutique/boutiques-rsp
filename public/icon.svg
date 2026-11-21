@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="goldGrad" cx="50%" cy="50%" r="50%" fx="30%" fy="30%">
+      <stop offset="0%" stop-color="#FFF2A3" />
+      <stop offset="40%" stop-color="#D4AF37" />
+      <stop offset="75%" stop-color="#AA7C11" />
+      <stop offset="100%" stop-color="#5B4307" />
+    </radialGradient>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#141414" />
+      <stop offset="50%" stop-color="#0B0B0B" />
+      <stop offset="100%" stop-color="#050505" />
+    </linearGradient>
+    <filter id="goldGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="8" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="512" height="512" rx="100" fill="url(#bgGrad)" stroke="#D4AF37" stroke-width="4" stroke-opacity="0.3"/>
+
+  <!-- Ornate Decorative Ring -->
+  <circle cx="256" cy="256" r="215" fill="none" stroke="url(#goldGrad)" stroke-width="2" stroke-dasharray="6,6" opacity="0.6"/>
+  <circle cx="256" cy="256" r="200" fill="none" stroke="url(#goldGrad)" stroke-width="3" opacity="0.85"/>
+  <circle cx="256" cy="256" r="185" fill="none" stroke="url(#goldGrad)" stroke-width="1" stroke-dasharray="4,4" opacity="0.4"/>
+
+  <!-- Royal Floral Crown Motif -->
+  <g filter="url(#goldGlow)">
+    <path d="M256,95 L270,140 L315,145 L280,175 L290,220 L256,195 L222,220 L232,175 L197,145 L242,140 Z" fill="url(#goldGrad)" />
+    
+    <!-- Boutique RSP Luxury Emblem Motif -->
+    <path d="M256,160 C310,160 355,200 355,256 C355,305 320,345 275,355 L285,385 C345,370 390,320 390,256 C390,180 330,125 256,125 C182,125 122,180 122,256 C122,320 167,370 227,385 L237,355 C192,345 157,305 157,256 C157,200 202,160 256,160 Z" fill="url(#goldGrad)" />
+
+    <!-- Central Monogram "RSP" Stylized -->
+    <text x="256" y="276" font-family="'Cinzel', 'Playfair Display', 'Times New Roman', serif" font-size="68" font-weight="bold" fill="url(#goldGrad)" text-anchor="middle" letter-spacing="4">RSP</text>
+  </g>
+
+  <!-- Subtitle Text -->
+  <text x="256" y="420" font-family="'Cinzel', 'Montserrat', sans-serif" font-size="22" font-weight="600" fill="#F1D78A" text-anchor="middle" letter-spacing="8">BOUTIQUE RSP</text>
+  <text x="256" y="445" font-family="'Cinzel', 'Montserrat', sans-serif" font-size="12" font-weight="300" fill="#D4AF37" text-anchor="middle" letter-spacing="4">BRIDAL &amp; LUXURY RENTALS</text>
+</svg>

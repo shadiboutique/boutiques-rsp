@@ -1,0 +1,251 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function memberPath(shopId, uid) {
+      return /databases/$(database)/documents/shops/$(shopId)/users/$(uid);
+    }
+
+    function isActiveMember(shopId) {
+      return isSignedIn() &&
+        isValidId(shopId) &&
+        exists(memberPath(shopId, request.auth.uid)) &&
+        get(memberPath(shopId, request.auth.uid)).data.status == 'active';
+    }
+
+    function memberData(shopId) {
+      return get(memberPath(shopId, request.auth.uid)).data;
+    }
+
+    function isOwner(shopId) {
+      return isActiveMember(shopId) && memberData(shopId).role == 'owner';
+    }
+
+    function isManagerOrOwner(shopId) {
+      return isActiveMember(shopId) && memberData(shopId).role in ['owner', 'manager'];
+    }
+
+    function hasPermissionFlag(shopId, flagName) {
+      return isOwner(shopId) || (
+        isActiveMember(shopId) &&
+        memberData(shopId).keys().hasAny(['permissionFlags']) &&
+        memberData(shopId).permissionFlags is map &&
+        memberData(shopId).permissionFlags.get(flagName, false) == true
+      );
+    }
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // User-to-shop lookup document (users can only read their own mapping; only initial owner bootstrap can create once)
+    match /user_shops/{userId} {
+      allow get: if isSignedIn() && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isSignedIn() &&
+        request.auth.uid == userId &&
+        !exists(/databases/$(database)/documents/user_shops/$(userId)) &&
+        isValidId(request.resource.data.shopId) &&
+        exists(/databases/$(database)/documents/shops/$(request.resource.data.shopId)) &&
+        get(/databases/$(database)/documents/shops/$(request.resource.data.shopId)).data.ownerUid == request.auth.uid &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.role == 'owner' &&
+        request.resource.data.status == 'active';
+      allow update: if isSignedIn() &&
+        request.auth.uid == userId &&
+        isValidId(request.resource.data.shopId) &&
+        exists(/databases/$(database)/documents/shops/$(request.resource.data.shopId)) &&
+        get(/databases/$(database)/documents/shops/$(request.resource.data.shopId)).data.ownerUid == request.auth.uid &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.role == 'owner' &&
+        request.resource.data.status == 'active';
+      allow delete: if false;
+    }
+
+    // Public storefront catalog (readable when enabled == true, writable by authorized boutique team)
+    match /public_catalog/{shopId} {
+      allow get: if isValidId(shopId) && (
+        (resource != null && resource.data.enabled == true) ||
+        isActiveMember(shopId)
+      );
+      allow list: if resource.data.enabled == true;
+      allow create, update: if isValidId(shopId) &&
+        (isManagerOrOwner(shopId) || hasPermissionFlag(shopId, 'canManageWebsite')) &&
+        request.resource.data.shopId == shopId &&
+        request.resource.data.enabled is bool;
+      allow delete: if isOwner(shopId);
+    }
+
+    // Shop root metadata document
+    match /shops/{shopId} {
+      allow get: if isActiveMember(shopId) || (isSignedIn() && resource != null && resource.data.ownerUid == request.auth.uid);
+      allow list: if false;
+      allow create: if isSignedIn() &&
+        isValidId(shopId) &&
+        !exists(/databases/$(database)/documents/shops/$(shopId)) &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.name is string;
+      allow update: if isOwner(shopId) && request.resource.data.ownerUid == resource.data.ownerUid;
+      allow delete: if false;
+
+      // Team users & permissions (privileged creation/role/status changes handled via Admin SDK / Cloud Functions;
+      // only the brand-new shop owner can write their initial owner profile once during bootstrap)
+      match /users/{userId} {
+        allow get: if isActiveMember(shopId) && (request.auth.uid == userId || isOwner(shopId) || isManagerOrOwner(shopId));
+        allow list: if isOwner(shopId) || isManagerOrOwner(shopId);
+        allow create: if isSignedIn() &&
+          request.auth.uid == userId &&
+          !exists(memberPath(shopId, userId)) &&
+          get(/databases/$(database)/documents/shops/$(shopId)).data.ownerUid == request.auth.uid &&
+          request.resource.data.uid == request.auth.uid &&
+          request.resource.data.shopId == shopId &&
+          request.resource.data.role == 'owner' &&
+          request.resource.data.status == 'active';
+        allow update, delete: if false;
+      }
+
+      // Boutique Settings (never contains master lock secrets)
+      match /settings/{settingId} {
+        allow get, list: if isActiveMember(shopId);
+        allow create, update: if (isOwner(shopId) || hasPermissionFlag(shopId, 'canManageSettings')) &&
+          isValidId(settingId) &&
+          !request.resource.data.keys().hasAny(['masterLockCode']) &&
+          request.resource.data.businessName is string;
+        allow delete: if false;
+      }
+
+      // Cloud Backups (Owner only)
+      match /backups/{backupId} {
+        allow get, list: if isOwner(shopId);
+        allow create: if isOwner(shopId) && isValidId(backupId) && request.resource.data.snapshotJson is string;
+        allow update: if false;
+        allow delete: if isOwner(shopId);
+      }
+
+      // Inventory / Products
+      match /products/{productId} {
+        allow get, list: if isActiveMember(shopId);
+        allow create, update: if (isManagerOrOwner(shopId) || hasPermissionFlag(shopId, 'canManageInventory')) &&
+          isValidId(productId) &&
+          request.resource.data.name is string &&
+          request.resource.data.name.size() > 0 &&
+          request.resource.data.defaultRentalPrice is number &&
+          request.resource.data.defaultRentalPrice >= 0;
+        allow delete: if isOwner(shopId) || hasPermissionFlag(shopId, 'canDeleteRecords');
+      }
+
+      // Categories & List of Values
+      match /categories/{categoryId} {
+        allow get, list: if isActiveMember(shopId);
+        allow create, update: if (isManagerOrOwner(shopId) || hasPermissionFlag(shopId, 'canManageInventory')) &&
+          isValidId(categoryId) && request.resource.data.name is string;
+        allow delete: if isOwner(shopId) || hasPermissionFlag(shopId, 'canDeleteRecords');
+      }
+
+      match /list_values/{valueId} {
+        allow get, list: if isActiveMember(shopId);
+        allow create, update: if (isManagerOrOwner(shopId) || hasPermissionFlag(shopId, 'canManageInventory')) &&
+          isValidId(valueId) && request.resource.data.value is string;
+        allow delete: if isOwner(shopId) || hasPermissionFlag(shopId, 'canDeleteRecords');
+      }
+
+      // Rental Bookings
+      match /bookings/{bookingId} {
+        allow get, list: if isActiveMember(shopId);
+        allow create, update: if (isManagerOrOwner(shopId) || hasPermissionFlag(shopId, 'canManageBookings') || hasPermissionFlag(shopId, 'canManageHandoversReturns')) &&
+          isValidId(bookingId) &&
+          request.resource.data.bookingNumber is string &&
+          request.resource.data.customerName is string &&
+          request.resource.data.negotiatedRentalPrice is number &&
+          request.resource.data.negotiatedRentalPrice >= 0;
+        allow delete: if isOwner(shopId) || hasPermissionFlag(shopId, 'canDeleteRecords');
+      }
+
+      // Custom Dress Orders
+      match /custom_orders/{orderId} {
+        allow get, list: if isActiveMember(shopId);
+        allow create, update: if (isManagerOrOwner(shopId) || hasPermissionFlag(shopId, 'canManageCustomOrders')) &&
+          isValidId(orderId) &&
+          request.resource.data.orderNumber is string &&
+          request.resource.data.agreedPrice is number &&
+          request.resource.data.agreedPrice >= 0;
+        allow delete: if isOwner(shopId) || hasPermissionFlag(shopId, 'canDeleteRecords');
+      }
+
+      // Customers (CRM)
+      match /customers/{customerId} {
+        allow get, list: if isActiveMember(shopId);
+        allow create, update: if (isManagerOrOwner(shopId) || hasPermissionFlag(shopId, 'canManageCustomers') || hasPermissionFlag(shopId, 'canManageBookings')) &&
+          isValidId(customerId) &&
+          request.resource.data.name is string &&
+          request.resource.data.phone is string;
+        allow delete: if isOwner(shopId) || hasPermissionFlag(shopId, 'canDeleteRecords');
+      }
+
+      // Direct Sales (POS)
+      match /sales/{saleId} {
+        allow get, list: if isActiveMember(shopId);
+        allow create, update: if (isManagerOrOwner(shopId) || hasPermissionFlag(shopId, 'canManageSales')) &&
+          isValidId(saleId) &&
+          request.resource.data.invoiceNumber is string &&
+          request.resource.data.finalAmount is number &&
+          request.resource.data.finalAmount >= 0;
+        allow delete: if isOwner(shopId) || hasPermissionFlag(shopId, 'canDeleteRecords');
+      }
+
+      // Payments Ledger
+      match /payments/{paymentId} {
+        allow get, list: if isActiveMember(shopId);
+        allow create, update: if isActiveMember(shopId) &&
+          isValidId(paymentId) &&
+          request.resource.data.amount is number &&
+          request.resource.data.amount >= 0;
+        allow delete: if isOwner(shopId) || hasPermissionFlag(shopId, 'canDeleteRecords');
+      }
+
+      // Expenses
+      match /expenses/{expenseId} {
+        allow get, list: if isActiveMember(shopId);
+        allow create, update: if (isManagerOrOwner(shopId) || hasPermissionFlag(shopId, 'canViewFinancials')) &&
+          isValidId(expenseId) &&
+          request.resource.data.amount is number &&
+          request.resource.data.amount >= 0;
+        allow delete: if isOwner(shopId) || hasPermissionFlag(shopId, 'canDeleteRecords');
+      }
+
+      // Reminders, Trials & Workshop
+      match /reminders/{reminderId} {
+        allow get, list: if isActiveMember(shopId);
+        allow create, update: if isActiveMember(shopId) && isValidId(reminderId) && request.resource.data.title is string;
+        allow delete: if isOwner(shopId) || isManagerOrOwner(shopId);
+      }
+
+      match /trials/{trialId} {
+        allow get, list: if isActiveMember(shopId);
+        allow create, update: if isActiveMember(shopId) && isValidId(trialId) && request.resource.data.customerName is string;
+        allow delete: if isOwner(shopId) || isManagerOrOwner(shopId);
+      }
+
+      match /workshop/{taskId} {
+        allow get, list: if isActiveMember(shopId);
+        allow create, update: if isActiveMember(shopId) && isValidId(taskId) && request.resource.data.dressName is string;
+        allow delete: if isOwner(shopId) || isManagerOrOwner(shopId);
+      }
+
+      // Immutable Audit Logs (append-only for active team members)
+      match /audit_logs/{logId} {
+        allow get, list: if isOwner(shopId) || isManagerOrOwner(shopId) || hasPermissionFlag(shopId, 'canViewFinancials');
+        allow create: if isActiveMember(shopId) && isValidId(logId) && request.resource.data.action is string;
+        allow update, delete: if false;
+      }
+    }
+  }
+}

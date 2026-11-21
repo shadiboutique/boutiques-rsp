@@ -1,0 +1,21 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Deny everything by default
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    // Authenticated shop media (product images, receipts, custom order references, logos)
+    // Uploaded via authenticated staff; download URLs embed Firebase Storage access tokens.
+    match /shops/{shopId}/{folder}/{fileName} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null
+        && folder in ['products', 'custom_orders', 'branding', 'receipts']
+        && request.resource != null
+        && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow delete: if request.auth != null;
+    }
+  }
+}
