@@ -24,7 +24,7 @@ import firebaseConfig from '../../firebase-applet-config.json';
 
 export const app = initializeApp(firebaseConfig);
 export const FIREBASE_CONFIG = firebaseConfig;
-export const DEFAULT_SHOP_ID = 'shadi-boutiques-main';
+export const DEFAULT_SHOP_ID = 'boutique-rsp';
 
 // CRITICAL: Always use the designated firestoreDatabaseId with unlimited IndexedDB local cache for zero-lag reads & writes
 let dbInstance: Firestore;
