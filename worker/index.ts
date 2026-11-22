@@ -461,14 +461,14 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
       const cleanShopName = String(body.shopName || 'SHADI BOUTIQUES').trim();
       const cleanOwnerName = String(body.ownerName || 'RANA ASIM').trim();
       const cleanPassword = String(body.password || '');
-      const shopId =
-        String(body.shopId || 'shadi-boutiques-main')
+      let shopId =
+        String(body.shopId || 'boutique-rsp')
           .trim()
           .toLowerCase()
           .replace(/[^a-z0-9_-]/g, '-')
           .replace(/-+/g, '-')
           .replace(/^-|-$/g, '')
-          .slice(0, 64) || 'shadi-boutiques-main';
+          .slice(0, 64) || 'boutique-rsp';
 
       if (!cleanEmail || cleanPassword.length < 6) {
         return json({ ok: false, error: 'Valid email and password (min 6 characters) are required.' }, 400);
@@ -478,15 +478,12 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
       if (!authUser) authUser = await authCreate(env, cleanEmail, cleanPassword, cleanOwnerName);
       const uid = authUser.localId;
 
-      const existingShop = await fsGet(env, `shops/${shopId}`);
+      let existingShop = await fsGet(env, `shops/${shopId}`);
       if (existingShop && existingShop.ownerUid !== uid) {
-        return json(
-          {
-            ok: false,
-            error: `Shop ID "${shopId}" is already registered by another Owner. Please choose a unique Shop ID.`,
-          },
-          409
-        );
+        // Shop ID already belongs to another owner: give this owner a new, unique shop.
+        const suffix = crypto.randomUUID().replace(/-/g, '').slice(0, 6);
+        shopId = `${shopId.slice(0, 50)}-${suffix}`;
+        existingShop = null;
       }
 
       const nowIso = new Date().toISOString();
