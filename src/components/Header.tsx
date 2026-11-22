@@ -201,6 +201,19 @@ export const Header: React.FC<HeaderProps> = ({
         </button>
       );
     }
+    if (syncStatus === 'paused') {
+      return (
+        <button
+          type="button"
+          onClick={() => setActiveTab('settings')}
+          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 hover:bg-amber-500/25 text-[10px] font-bold transition cursor-pointer"
+          title="Cloud auto-sync is OFF on this device — click to turn it back ON in Settings"
+        >
+          <CloudOff className="w-3 h-3" />
+          <span className="hidden xs:inline">Sync Paused</span>
+        </button>
+      );
+    }
     if (syncStatus === 'syncing') {
       return (
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-bold">
