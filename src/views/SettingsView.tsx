@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useBoutique } from '../context/BoutiqueContext';
 import { compressImageFile } from '../lib/imageUtils';
 import { uploadImageFileToCloudStorage } from '../lib/storageUtils';
@@ -144,6 +144,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     shopId,
     syncStatus,
     lastSyncedAt,
+    cloudSyncEnabled,
+    pendingCloudChanges,
+    setCloudSyncEnabled,
     connectCloudShop,
     refreshShopUsers,
     cloudBackups,
@@ -265,7 +268,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
   };
 
-  const [formData, setFormData] = useState({
+  const [formData, setFormDataRaw] = useState({
     ...settings,
     invoicePaperSize: (settings.invoicePaperSize || 'a4') as InvoicePaperSize,
     socialLinks: {
@@ -314,11 +317,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     },
   });
 
+  // Any edit made by the user marks the form as "dirty" so a cloud sync can never overwrite what is being typed.
+  const formDirtyRef = useRef(false);
+  const setFormData: typeof setFormDataRaw = (value) => {
+    formDirtyRef.current = true;
+    setFormDataRaw(value);
+  };
+
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [logoUploading, setLogoUploading] = useState(false);
 
   useEffect(() => {
-    setFormData((prev) => ({
+    // User has unsaved typing in this form: keep it, do NOT replace with incoming cloud values.
+    if (formDirtyRef.current) return;
+    setFormDataRaw((prev) => ({
       ...prev,
       ...settings,
       invoicePaperSize: (settings.invoicePaperSize || 'a4') as InvoicePaperSize,
@@ -429,6 +441,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [staffStatusMsg, setStaffStatusMsg] = useState<string | null>(null);
   const [staffErrorMsg, setStaffErrorMsg] = useState<string | null>(null);
   const [logoErrorMsg, setLogoErrorMsg] = useState<string | null>(null);
+  const [cloudSyncBusy, setCloudSyncBusy] = useState(false);
+  const [cloudSyncMsg, setCloudSyncMsg] = useState<string | null>(null);
+  const handleToggleCloudSync = async () => {
+    if (cloudSyncBusy) return;
+    setCloudSyncBusy(true);
+    setCloudSyncMsg(null);
+    const res = await setCloudSyncEnabled(!cloudSyncEnabled);
+    setCloudSyncBusy(false);
+    if (!res.success) {
+      setCloudSyncMsg(res.error || 'Could not change cloud sync. Please try again.');
+    }
+  };
   const [staffToDelete, setStaffToDelete] = useState<UserProfile | null>(null);
   const [passwordToDelete, setPasswordToDelete] = useState<{ id: string; label: string } | null>(
     null
@@ -454,6 +478,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     await updateSettings(formData);
+    formDirtyRef.current = false;
     setSavedSuccess(true);
     setTimeout(() => setSavedSuccess(false), 3000);
   };
@@ -568,6 +593,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     };
     setFormData(updated);
     await updateSettings(updated);
+    formDirtyRef.current = false;
     setNewFirebasePin('');
     setFirebasePinStatus('Firebase Connection Password updated and lock enabled.');
   };
@@ -580,6 +606,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     };
     setFormData(updated);
     await updateSettings(updated);
+    formDirtyRef.current = false;
     if (!nextLocked) {
       setFirebaseGateUnlocked(true);
     }
@@ -598,6 +625,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     };
     setFormData(updated);
     await updateSettings(updated);
+    formDirtyRef.current = false;
     setFirebasePinStatus(
       'Custom Firebase password cleared. Only Owner Master Security Lock & Counter Keys remain active.'
     );
@@ -770,6 +798,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setWebsiteNotice(null);
     try {
       await updateSettings(formData);
+      formDirtyRef.current = false;
       const res = await publishWebsiteCatalog(formData);
       if (res.success) {
         setWebsiteNotice(
@@ -1074,6 +1103,53 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </button>
         </div>
       </div>
+
+      {/* CLOUD AUTO-SYNC ON / OFF (this device) */}
+      {isOwner && !isLocalOfflineSession && accountStatus === 'active' && (
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div
+              className={`mt-0.5 w-9 h-9 shrink-0 rounded-xl flex items-center justify-center border ${
+                cloudSyncEnabled
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                  : 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+              }`}
+            >
+              {cloudSyncEnabled ? <Cloud className="w-4 h-4" /> : <CloudOff className="w-4 h-4" />}
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-[#DFCA95]">
+                Cloud Auto-Sync: {cloudSyncEnabled ? 'ON' : 'OFF'}
+              </h3>
+              <p className="text-xs text-zinc-400 mt-0.5 max-w-xl">
+                {cloudSyncEnabled
+                  ? 'Every change uploads to the cloud instantly and your other devices update live.'
+                  : `Sync is paused on this device. Keep working normally — changes stay on this device${
+                      pendingCloudChanges > 0 ? ` (${pendingCloudChanges} waiting to upload)` : ''
+                    } and upload when you turn sync back ON. Other devices will not see them until then.`}
+              </p>
+              {cloudSyncMsg && <p className="text-xs text-rose-300 mt-1.5">{cloudSyncMsg}</p>}
+            </div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={cloudSyncEnabled}
+            aria-label="Cloud auto-sync"
+            disabled={cloudSyncBusy}
+            onClick={handleToggleCloudSync}
+            className={`relative shrink-0 inline-flex h-7 w-14 items-center rounded-full border transition cursor-pointer disabled:opacity-60 ${
+              cloudSyncEnabled ? 'bg-emerald-500/30 border-emerald-500/50' : 'bg-zinc-800 border-zinc-600'
+            }`}
+          >
+            <span
+              className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                cloudSyncEnabled ? 'translate-x-8' : 'translate-x-1'
+              }`}
+            />
+          </button>
+        </div>
+      )}
 
       {/* FIREBASE CLOUD STORAGE & START NEW SHOP STUDIO */}
       {isOwner && (() => {
