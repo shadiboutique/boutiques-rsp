@@ -475,7 +475,18 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
       }
 
       let authUser = await authGetByEmail(env, cleanEmail);
-      if (!authUser) authUser = await authCreate(env, cleanEmail, cleanPassword, cleanOwnerName);
+      if (!authUser) {
+        authUser = await authCreate(env, cleanEmail, cleanPassword, cleanOwnerName);
+      } else {
+        // Login already exists (earlier attempt, Google sign-in, forgotten password):
+        // the Master Code holder sets the password entered in this form.
+        await authUpdate(env, {
+          localId: authUser.localId,
+          password: cleanPassword,
+          displayName: cleanOwnerName,
+          disableUser: false,
+        });
+      }
       const uid = authUser.localId;
 
       let existingShop = await fsGet(env, `shops/${shopId}`);
