@@ -91,7 +91,7 @@ import {
 import { sanitizeForFirestore, scanLocalStorageData, runLocalToCloudMigration, MigrationProgress } from '../lib/migrationService';
 import { bootstrapOwnerBackend, relayWebsiteWebhook, verifyMasterLockBackend } from '../lib/adminApi';
 
-export type CloudSyncStatus = 'synced' | 'syncing' | 'offline' | 'error' | 'local';
+export type CloudSyncStatus = 'synced' | 'syncing' | 'offline' | 'error' | 'local' | 'paused';
 export type PermissionCheckKey = keyof UserPermissionFlags;
 
 const DEFAULT_ROLE_FLAGS: Record<UserRole, UserPermissionFlags> = {
@@ -158,6 +158,9 @@ interface BoutiqueContextType {
   isLocalOfflineSession: boolean;
   syncStatus: CloudSyncStatus;
   lastSyncedAt: string | null;
+  cloudSyncEnabled: boolean;
+  pendingCloudChanges: number;
+  setCloudSyncEnabled: (next: boolean) => Promise<{ success: boolean; error?: string }>;
   hasPermission: (key: PermissionCheckKey) => boolean;
   loginWithEmail: (email: string, password: string, remember?: boolean) => Promise<{ success: boolean; error?: string }>;
   loginWithGoogle: (remember?: boolean) => Promise<{ success: boolean; error?: string }>;
@@ -494,6 +497,59 @@ function saveLocal<T>(key: string, val: T): void {
   }
 }
 
+// ---- Cloud sync ON/OFF (per device): changes made while sync is OFF wait in this queue ----
+const PAUSED_QUEUE_STORAGE_KEY = LOCAL_STORAGE_KEY_PREFIX + 'cloud_paused_queue';
+
+interface PausedUpsert {
+  colName: string;
+  docId: string;
+  data: Record<string, unknown>;
+  merge?: boolean;
+}
+interface PausedDelete {
+  colName: string;
+  docId: string;
+}
+interface PausedQueue {
+  shopId: string | null;
+  upserts: Map<string, PausedUpsert>;
+  deletes: Map<string, PausedDelete>;
+}
+
+function loadPausedQueue(): PausedQueue {
+  const q: PausedQueue = { shopId: null, upserts: new Map(), deletes: new Map() };
+  try {
+    const raw = localStorage.getItem(PAUSED_QUEUE_STORAGE_KEY);
+    if (!raw) return q;
+    const parsed = JSON.parse(raw) as { shopId?: string | null; upserts?: PausedUpsert[]; deletes?: PausedDelete[] };
+    q.shopId = parsed.shopId || null;
+    (parsed.upserts || []).forEach((u) => q.upserts.set(`${u.colName}/${u.docId}`, u));
+    (parsed.deletes || []).forEach((d) => q.deletes.set(`${d.colName}/${d.docId}`, d));
+  } catch {
+    // ignore corrupted queue
+  }
+  return q;
+}
+
+function persistPausedQueue(q: PausedQueue): void {
+  try {
+    if (q.upserts.size === 0 && q.deletes.size === 0) {
+      localStorage.removeItem(PAUSED_QUEUE_STORAGE_KEY);
+      return;
+    }
+    localStorage.setItem(
+      PAUSED_QUEUE_STORAGE_KEY,
+      JSON.stringify({
+        shopId: q.shopId,
+        upserts: Array.from(q.upserts.values()),
+        deletes: Array.from(q.deletes.values()),
+      })
+    );
+  } catch {
+    // Ignore localStorage quota errors (queue stays in memory for this session)
+  }
+}
+
 const pendingLocalWrites = new Map<string, unknown>();
 let localFlushTimer: number | null = null;
 
@@ -589,6 +645,20 @@ export const BoutiqueProvider: React.FC<{ children: ReactNode }> = ({ children }
   const connectingCloudRef = useRef(false);
   const [syncStatus, setSyncStatus] = useState<CloudSyncStatus>('local');
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  // Cloud auto-sync switch (per device). Default ON = exactly the previous behaviour.
+  const [cloudSyncEnabled, setCloudSyncEnabledState] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(LOCAL_STORAGE_KEY_PREFIX + 'cloud_sync_enabled') !== '0';
+    } catch {
+      return true;
+    }
+  });
+  const cloudSyncEnabledRef = useRef<boolean>(cloudSyncEnabled);
+  const pausedQueueRef = useRef<PausedQueue | null>(null);
+  if (pausedQueueRef.current === null) pausedQueueRef.current = loadPausedQueue();
+  const [pendingCloudChanges, setPendingCloudChanges] = useState<number>(
+    () => (pausedQueueRef.current ? pausedQueueRef.current.upserts.size + pausedQueueRef.current.deletes.size : 0)
+  );
   const [hasPendingMigration, setHasPendingMigration] = useState(false);
   const [cloudBackups, setCloudBackups] = useState<CloudBackupRecord[]>([]);
 
@@ -812,10 +882,50 @@ export const BoutiqueProvider: React.FC<{ children: ReactNode }> = ({ children }
     }
   }, []);
 
+  // While cloud sync is OFF, remember what changed so it can be pushed when sync is turned back ON
+  const enqueuePaused = useCallback(
+    (
+      op:
+        | { kind: 'upsert'; colName: string; docId: string; data: Record<string, unknown>; merge?: boolean }
+        | { kind: 'delete'; colName: string; docId: string }
+    ) => {
+      const q = pausedQueueRef.current as PausedQueue;
+      const currentShop = shopId || null;
+      if (q.shopId !== currentShop) {
+        q.shopId = currentShop;
+        q.upserts.clear();
+        q.deletes.clear();
+      }
+      const key = `${op.colName}/${op.docId}`;
+      if (op.kind === 'upsert') {
+        const data = { ...op.data };
+        if (op.colName === 'settings') delete data.masterLockCode;
+        q.deletes.delete(key);
+        const prev = q.upserts.get(key);
+        q.upserts.set(key, {
+          colName: op.colName,
+          docId: op.docId,
+          data: op.merge === false || !prev ? data : { ...prev.data, ...data },
+          merge: op.merge,
+        });
+      } else {
+        q.upserts.delete(key);
+        q.deletes.set(key, { colName: op.colName, docId: op.docId });
+      }
+      persistPausedQueue(q);
+      setPendingCloudChanges(q.upserts.size + q.deletes.size);
+    },
+    [shopId]
+  );
+
   // Cloud Firestore write helpers (instant local persistent cache commit + async server ACK)
   const syncDoc = useCallback(
     async (colName: string, docId: string, data: Record<string, unknown>) => {
       if (!auth.currentUser || !firebaseUser || localAuthMode || accountStatus !== 'active' || !shopId) return;
+      if (!cloudSyncEnabledRef.current) {
+        enqueuePaused({ kind: 'upsert', colName, docId, data, merge: true });
+        return;
+      }
       pendingCloudWritesRef.current += 1;
       markSyncActivity(false);
       try {
@@ -841,12 +951,16 @@ export const BoutiqueProvider: React.FC<{ children: ReactNode }> = ({ children }
         }
       }
     },
-    [firebaseUser, localAuthMode, accountStatus, shopId, markSyncActivity, settings.businessName]
+    [firebaseUser, localAuthMode, accountStatus, shopId, markSyncActivity, settings.businessName, enqueuePaused]
   );
 
   const syncDelete = useCallback(
     async (colName: string, docId: string) => {
       if (!auth.currentUser || !firebaseUser || localAuthMode || accountStatus !== 'active' || !shopId) return;
+      if (!cloudSyncEnabledRef.current) {
+        enqueuePaused({ kind: 'delete', colName, docId });
+        return;
+      }
       pendingCloudWritesRef.current += 1;
       markSyncActivity(false);
       try {
@@ -865,12 +979,18 @@ export const BoutiqueProvider: React.FC<{ children: ReactNode }> = ({ children }
         }
       }
     },
-    [firebaseUser, localAuthMode, accountStatus, shopId, markSyncActivity]
+    [firebaseUser, localAuthMode, accountStatus, shopId, markSyncActivity, enqueuePaused]
   );
 
   const syncBatch = useCallback(
     async (entries: { colName: string; docId: string; data: Record<string, unknown>; merge?: boolean }[]) => {
       if (!auth.currentUser || !firebaseUser || localAuthMode || accountStatus !== 'active' || !shopId || entries.length === 0) return;
+      if (!cloudSyncEnabledRef.current) {
+        entries.forEach((e) =>
+          enqueuePaused({ kind: 'upsert', colName: e.colName, docId: e.docId, data: e.data, merge: e.merge })
+        );
+        return;
+      }
       pendingCloudWritesRef.current += 1;
       markSyncActivity(false);
       try {
@@ -903,12 +1023,16 @@ export const BoutiqueProvider: React.FC<{ children: ReactNode }> = ({ children }
         }
       }
     },
-    [firebaseUser, localAuthMode, accountStatus, shopId, markSyncActivity, settings.businessName]
+    [firebaseUser, localAuthMode, accountStatus, shopId, markSyncActivity, settings.businessName, enqueuePaused]
   );
 
   const syncBatchDelete = useCallback(
     async (entries: { colName: string; docId: string }[]) => {
       if (!auth.currentUser || !firebaseUser || localAuthMode || accountStatus !== 'active' || !shopId || entries.length === 0) return;
+      if (!cloudSyncEnabledRef.current) {
+        entries.forEach((e) => enqueuePaused({ kind: 'delete', colName: e.colName, docId: e.docId }));
+        return;
+      }
       pendingCloudWritesRef.current += 1;
       markSyncActivity(false);
       try {
@@ -928,7 +1052,85 @@ export const BoutiqueProvider: React.FC<{ children: ReactNode }> = ({ children }
         }
       }
     },
-    [firebaseUser, localAuthMode, accountStatus, shopId, markSyncActivity]
+    [firebaseUser, localAuthMode, accountStatus, shopId, markSyncActivity, enqueuePaused]
+  );
+
+  // Turn cloud auto-sync ON/OFF for this device. OFF = keep working locally and queue changes;
+  // ON = push everything that changed while OFF, then resume live syncing.
+  const setCloudSyncEnabled = useCallback(
+    async (next: boolean): Promise<{ success: boolean; error?: string }> => {
+      const persistPref = (v: boolean) => {
+        try {
+          localStorage.setItem(LOCAL_STORAGE_KEY_PREFIX + 'cloud_sync_enabled', v ? '1' : '0');
+        } catch {
+          // ignore
+        }
+      };
+      if (!next) {
+        cloudSyncEnabledRef.current = false;
+        persistPref(false);
+        setCloudSyncEnabledState(false);
+        return { success: true };
+      }
+      const q = pausedQueueRef.current as PausedQueue;
+      if (isCloudActive && shopId) {
+        if (q.shopId !== null && q.shopId !== shopId) {
+          q.upserts.clear();
+          q.deletes.clear();
+          persistPausedQueue(q);
+          setPendingCloudChanges(0);
+        }
+        if (!navigator.onLine && (q.upserts.size > 0 || q.deletes.size > 0)) {
+          return { success: false, error: 'You are offline. Connect to the internet to turn cloud sync back on.' };
+        }
+        try {
+          for (let pass = 0; pass < 5; pass += 1) {
+            const ups = Array.from(q.upserts.entries());
+            const dels = Array.from(q.deletes.entries());
+            if (ups.length === 0 && dels.length === 0) break;
+            const ops: BatchWriteOperation[] = ups.map(([, u]) => {
+              const cleaned = sanitizeForFirestore(u.data) as Record<string, unknown>;
+              if (u.colName === 'settings') {
+                delete cleaned.masterLockCode;
+                if (typeof cleaned.businessName !== 'string' || !cleaned.businessName.trim()) {
+                  cleaned.businessName = settings.businessName || 'BOUTIQUE RSP';
+                }
+              }
+              return {
+                ref: doc(db, `shops/${shopId}/${u.colName}/${u.docId}`),
+                data: cleaned,
+                merge: u.merge,
+              };
+            });
+            if (ops.length > 0) await chunkedWriteBatch(ops);
+            if (dels.length > 0) {
+              await chunkedDeleteBatch(dels.map(([, d]) => doc(db, `shops/${shopId}/${d.colName}/${d.docId}`)));
+            }
+            ups.forEach(([k, u]) => {
+              if (q.upserts.get(k) === u) q.upserts.delete(k);
+            });
+            dels.forEach(([k, d]) => {
+              if (q.deletes.get(k) === d) q.deletes.delete(k);
+            });
+            q.shopId = shopId;
+            persistPausedQueue(q);
+            setPendingCloudChanges(q.upserts.size + q.deletes.size);
+          }
+        } catch (err) {
+          return {
+            success: false,
+            error:
+              (err instanceof Error && err.message) ||
+              'Could not upload your offline changes. Cloud sync was left OFF — please try again.',
+          };
+        }
+      }
+      cloudSyncEnabledRef.current = true;
+      persistPref(true);
+      setCloudSyncEnabledState(true);
+      return { success: true };
+    },
+    [isCloudActive, shopId, settings.businessName]
   );
 
   // Listen to Firebase Auth state & resolve user's shop membership (with cached shopId parallel fast-path)
@@ -1039,6 +1241,11 @@ export const BoutiqueProvider: React.FC<{ children: ReactNode }> = ({ children }
   // Attach Real-Time Firestore Listeners for ALL shared shop collections when active
   useEffect(() => {
     if (!firebaseUser || accountStatus !== 'active' || !shopId) return;
+    // Cloud sync switched OFF on this device: do not listen for live cloud changes
+    if (!cloudSyncEnabled) {
+      setIsLoading(false);
+      return;
+    }
 
     setIsLoading(true);
     markSyncActivity(false);
@@ -1170,7 +1377,7 @@ export const BoutiqueProvider: React.FC<{ children: ReactNode }> = ({ children }
     return () => {
       unsubs.forEach((u) => u());
     };
-  }, [firebaseUser, accountStatus, shopId, shopMember?.role, markSyncActivity]);
+  }, [firebaseUser, accountStatus, shopId, shopMember?.role, markSyncActivity, cloudSyncEnabled]);
 
   // Permission Checker
   const hasPermission = useCallback(
@@ -1714,10 +1921,19 @@ export const BoutiqueProvider: React.FC<{ children: ReactNode }> = ({ children }
       };
       setAuditLogs((prev) => [newLog, ...prev]);
       if (auth.currentUser && firebaseUser && !localAuthMode && accountStatus === 'active' && shopId) {
+        if (!cloudSyncEnabledRef.current) {
+          enqueuePaused({
+            kind: 'upsert',
+            colName: 'audit_logs',
+            docId: newLog.id,
+            data: newLog as unknown as Record<string, unknown>,
+          });
+          return;
+        }
         setDoc(doc(db, `shops/${shopId}/audit_logs/${newLog.id}`), sanitizeForFirestore(newLog)).catch(() => {});
       }
     },
-    [currentUser.name, firebaseUser, localAuthMode, accountStatus, shopId]
+    [currentUser.name, firebaseUser, localAuthMode, accountStatus, shopId, enqueuePaused]
   );
 
   // Public Website 1-Click Publish Helper
@@ -4418,8 +4634,11 @@ export const BoutiqueProvider: React.FC<{ children: ReactNode }> = ({ children }
         shopMember,
         accountStatus,
         isLocalOfflineSession,
-        syncStatus,
+        syncStatus: isCloudActive && !cloudSyncEnabled ? 'paused' : syncStatus,
         lastSyncedAt,
+        cloudSyncEnabled,
+        pendingCloudChanges,
+        setCloudSyncEnabled,
         hasPermission,
         loginWithEmail,
         loginWithGoogle,
