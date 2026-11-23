@@ -1,11 +1,11 @@
 {
-  "projectId": "boutique-rsp",
-  "appId": "1:1009619208968:web:aadd607edb81b2ba8e3abd",
-  "apiKey": "AIzaSyD492Pipg_yIwJqh6F3DePtFJJ93HiNWW4",
-  "authDomain": "boutique-rsp.firebaseapp.com",
+  "projectId": "gen-lang-client-0973000669",
+  "appId": "1:271627859636:web:7fcb5ba73ff81159a089e1",
+  "apiKey": "AIzaSyBO5C5m-aydckOtn15HSu1GIUMnlrjEFKI",
+  "authDomain": "gen-lang-client-0973000669.firebaseapp.com",
   "firestoreDatabaseId": "ai-studio-62d02251-185e-4db9-b68f-c6c1609ab236",
-  "storageBucket": "boutique-rsp.firebasestorage.app",
-  "messagingSenderId": "1009619208968",
+  "storageBucket": "gen-lang-client-0973000669.firebasestorage.app",
+  "messagingSenderId": "271627859636",
   "measurementId": "",
   "oAuthClientId": "271627859636-gcrb7jm3ehfr4julaoi6kd4q38h102e7.apps.googleusercontent.com",
   "recaptchaSiteKey": ""
