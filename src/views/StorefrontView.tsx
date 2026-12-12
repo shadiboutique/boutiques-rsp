@@ -5,7 +5,6 @@ import { useBoutique } from '../context/BoutiqueContext';
 import { Category, Product, Showcase3DConfig } from '../types';
 import { DRESS_QUICK_FILTERS, matchesDressFilter } from '../lib/imageUtils';
 import { CloudImage } from '../components/CloudImage';
-import { CoutureAtelierCanvas } from '../components/CoutureAtelierCanvas';
 import { Couture3DModal } from '../components/Couture3DModal';
 import { uploadImageFileToCloudStorage } from '../lib/storageUtils';
 import {
@@ -207,6 +206,23 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
     return loop;
   }, [effectiveCatalog.products]);
 
+  // "Shop by Occasion" tiles: one tile per dress type that has at least one photographed dress
+  const occasionTiles = useMemo(() => {
+    const prods = (effectiveCatalog.products || []).filter((p) => p.images?.[0] && p.status !== 'sold');
+    return DRESS_QUICK_FILTERS.filter((f) => f.id !== 'ALL')
+      .map((f) => ({ flt: f, img: prods.find((p) => matchesDressFilter(p, f.id))?.images[0] }))
+      .filter((t) => Boolean(t.img)) as { flt: (typeof DRESS_QUICK_FILTERS)[number]; img: string }[];
+  }, [effectiveCatalog.products]);
+
+  const newArrivals = useMemo(
+    () =>
+      [...(effectiveCatalog.products || [])]
+        .filter((p) => p.images?.[0] && p.status !== 'sold')
+        .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
+        .slice(0, 6),
+    [effectiveCatalog.products]
+  );
+
   const buildWhatsappInquiry = (dress: Product, intent?: 'rent' | 'buy') => {
     const intentLine =
       intent === 'rent' ? 'I would like to RENT this dress:' : intent === 'buy' ? 'I would like to BUY this dress:' : null;
@@ -283,11 +299,17 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   };
 
   const inputCls =
-    'w-full rounded-xl border border-[#5A2536] bg-[#1F0B13] px-3 py-2.5 text-xs text-white placeholder-[#9C8481] focus:border-[#C5A85C] focus:outline-none';
+    'w-full rounded-lg border border-[#E3C9BC] bg-white px-3 py-2.5 text-xs text-[#3B0F1E] placeholder-[#9C7F7B] focus:border-[#B58A4A] focus:outline-none';
+  const goldBtn =
+    'inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-gradient-to-r from-[#B58A4A] via-[#D9B97A] to-[#E9D2A3] text-[#3B0F1E] text-[11px] font-bold uppercase tracking-[0.15em] shadow hover:brightness-105 transition cursor-pointer';
+  const ghostBtn =
+    'inline-flex items-center justify-center gap-2 px-5 py-2.5 border border-[#D9B97A]/70 text-[#E9D2A3] hover:bg-[#D9B97A]/15 text-[11px] font-bold uppercase tracking-[0.15em] transition cursor-pointer';
+  const darkOutlineBtn =
+    'inline-flex items-center justify-center gap-2 px-4 py-2 border border-[#3B0F1E]/50 text-[#3B0F1E] hover:bg-[#3B0F1E] hover:text-[#E9D2A3] text-[10px] font-bold uppercase tracking-[0.15em] transition cursor-pointer';
 
   if (isPublicStandalone && !loading && effectiveCatalog.enabled === false) {
     return (
-      <div className="min-h-screen bg-[#16080D] text-white flex items-center justify-center p-6 text-center">
+      <div className="min-h-screen bg-[#3B0F1E] text-white flex items-center justify-center p-6 text-center">
         <div className="max-w-md space-y-3 rounded-2xl border border-[#C5A85C]/30 bg-[#22101A] p-8">
           <Crown className="w-10 h-10 text-[#C5A85C] mx-auto" />
           <h1 className="text-xl font-bold font-cinzel text-[#DFCA95]">
@@ -301,24 +323,56 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
     );
   }
 
+  const openDress = (d: Product) => {
+    setSelectedDress(d);
+    setActivePhotoIdx(0);
+  };
+  const pickFilter = (id: string) => {
+    setDressFilter(id);
+    setModeFilter('all');
+    scrollToId('rsp-collection');
+  };
+  const heroImg = featuredHeroDress?.images?.[0] || wc.heroBannerUrl;
+  const bridalTile = occasionTiles.find((t) => t.flt.id === 'BRIDAL') || occasionTiles[0];
+  const partyTile = occasionTiles.find((t) => t.flt.id === 'SUITS') || occasionTiles.find((t) => t.flt.id === 'MAXI');
+
+  const splitBanner = (label: string, title: string, text: string, cta: string, tile?: { flt: { id: string }; img: string }) =>
+    tile ? (
+      <div className="relative flex bg-[#3B0F1E] overflow-hidden min-h-[220px]">
+        <div className="relative z-10 w-1/2 p-6 sm:p-9 flex flex-col justify-center gap-2">
+          <p className="font-cormorant text-[#D9B97A] text-lg">{label}</p>
+          <h3 className="font-cormorant text-white text-3xl sm:text-4xl leading-tight">{title}</h3>
+          <p className="text-[11px] text-[#E4D3CE]/80 leading-relaxed max-w-[200px]">{text}</p>
+          <div className="pt-2">
+            <button type="button" onClick={() => pickFilter(tile.flt.id)} className={goldBtn}>
+              {cta}
+            </button>
+          </div>
+        </div>
+        <div className="absolute inset-y-0 right-0 w-3/5">
+          <img src={tile.img} alt={title} loading="lazy" className="w-full h-full object-cover" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#3B0F1E] via-[#3B0F1E]/30 to-transparent" />
+        </div>
+      </div>
+    ) : null;
+
   return (
-    <div className="min-h-screen bg-[#16080D] text-[#EDE8DF] flex flex-col overflow-x-hidden">
-      {/* Announcement Ribbon */}
+    <div className="min-h-screen bg-[#FBF1EC] text-[#3B0F1E] flex flex-col overflow-x-hidden">
       {wc.announcement && (
-        <div className="bg-gradient-to-r from-[#9E823E] via-[#C5A85C] to-[#9E823E] text-black text-[11px] font-bold text-center py-1.5 px-4 tracking-wide">
+        <div className="bg-[#3B0F1E] text-[#E9D2A3] text-[11px] font-semibold text-center py-1.5 px-4 tracking-[0.15em] uppercase">
           {wc.announcement}
         </div>
       )}
 
-      {/* Top Storefront Navbar */}
-      <header className="sticky top-0 z-30 border-b border-[#C5A85C]/25 bg-[#1F0B13]/95 backdrop-blur-md">
+      {/* Header */}
+      <header className="sticky top-0 z-30 border-b border-[#EAD2C6] bg-[#FBF1EC]/95 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             {onExitPreview && (
               <button
                 type="button"
                 onClick={onExitPreview}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#C5A85C]/40 bg-[#C5A85C]/10 text-[#DFCA95] hover:bg-[#C5A85C]/20 text-xs font-bold cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#3B0F1E]/40 text-[#3B0F1E] hover:bg-[#3B0F1E]/10 text-xs font-bold cursor-pointer shrink-0"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Admin Portal</span>
@@ -326,124 +380,84 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
             )}
             <div className="flex items-center gap-2.5 min-w-0">
               {effectiveCatalog.logoUrl ? (
-                <img
-                  src={effectiveCatalog.logoUrl}
-                  alt={effectiveCatalog.businessName}
-                  className="w-9 h-9 rounded-full object-cover border border-[#C5A85C] shrink-0"
-                />
+                <img src={effectiveCatalog.logoUrl} alt={effectiveCatalog.businessName} className="w-10 h-10 rounded-full object-cover border border-[#B58A4A] shrink-0" />
               ) : (
-                <div className="w-9 h-9 rounded-full border border-[#C5A85C] bg-black flex items-center justify-center shrink-0">
-                  <Crown className="w-4 h-4 text-[#C5A85C]" />
+                <div className="w-10 h-10 rounded-full border border-[#B58A4A] bg-[#3B0F1E] flex items-center justify-center shrink-0">
+                  <Crown className="w-4 h-4 text-[#D9B97A]" />
                 </div>
               )}
               <div className="min-w-0">
-                <h1 className="text-sm sm:text-base font-black font-cinzel text-gold-gradient truncate">
+                <h1 className="font-cormorant text-xl sm:text-2xl font-semibold tracking-wide text-[#3B0F1E] truncate leading-none">
                   {effectiveCatalog.businessName}
                 </h1>
-                <p className="text-[10px] text-[#C2AAA6] truncate">
+                <p className="text-[10px] uppercase tracking-[0.2em] text-[#8A5A63] truncate mt-0.5">
                   {effectiveCatalog.tagline || 'Luxury Bridal Couture & Designer Rentals'}
                 </p>
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => scrollToId('rsp-collection')}
-              className="hidden md:inline-flex px-3 py-2 rounded-xl text-xs font-bold text-[#E4D3CE] hover:text-[#DFCA95] transition cursor-pointer"
-            >
+          <div className="flex items-center gap-1 sm:gap-2">
+            <button type="button" onClick={() => scrollToId('rsp-occasions')} className="hidden md:inline-flex px-3 py-2 text-[11px] uppercase tracking-[0.15em] font-semibold text-[#5E0F27] hover:text-[#B58A4A] cursor-pointer">
+              Occasions
+            </button>
+            <button type="button" onClick={() => scrollToId('rsp-collection')} className="hidden md:inline-flex px-3 py-2 text-[11px] uppercase tracking-[0.15em] font-semibold text-[#5E0F27] hover:text-[#B58A4A] cursor-pointer">
               Collection
             </button>
-            <button
-              type="button"
-              onClick={() => openCustomOrder(null)}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#C5A85C]/50 text-[#DFCA95] hover:bg-[#C5A85C]/15 text-xs font-bold transition cursor-pointer"
-            >
-              <Scissors className="w-3.5 h-3.5" />
-              <span>Custom Order</span>
+            <button type="button" onClick={() => openCustomOrder(null)} className="hidden sm:inline-flex px-3 py-2 text-[11px] uppercase tracking-[0.15em] font-semibold text-[#5E0F27] hover:text-[#B58A4A] cursor-pointer">
+              Custom Order
             </button>
             {effectiveCatalog.whatsapp && (
               <a
-                href={generateWhatsAppLink(
-                  effectiveCatalog.whatsapp,
-                  `Assalam-o-Alaikum ${effectiveCatalog.businessName}, I would like to book an appointment.`
-                )}
+                href={generateWhatsAppLink(effectiveCatalog.whatsapp, `Assalam-o-Alaikum ${effectiveCatalog.businessName}, I would like to book an appointment.`)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#9E823E] via-[#C5A85C] to-[#DFCA95] text-[#2A0E18] text-xs font-black transition shadow hover:brightness-110"
+                className={goldBtn}
               >
                 <MessageCircle className="w-3.5 h-3.5" />
-                <span>Book via WhatsApp</span>
+                <span>Book Now</span>
               </a>
             )}
           </div>
         </div>
       </header>
 
-      {/* Hero Section with 3D Bridal Couture Showcase */}
-      <section className="relative border-b border-[#5A2536] overflow-hidden bg-gradient-to-b from-[#4A1226] via-[#2A0E18] to-[#16080D]">
-        {wc.heroBannerUrl && (
-          <img
-            src={wc.heroBannerUrl}
-            alt="Couture Showcase"
-            className="absolute inset-0 w-full h-full object-cover opacity-15"
-          />
-        )}
-        {is3DEnabled && (
-          <div className="hidden md:block absolute inset-y-0 right-0 w-1/2 pointer-events-none opacity-85">
-            <CoutureAtelierCanvas
-              variant="showroom"
-              fabricPalette="crimson"
-              dressCategory={featuredHeroDress?.category || effectiveShowcase3D?.defaultCategory}
-              dressColor={featuredHeroDress?.color}
-            />
+      {/* Hero */}
+      <section className="relative bg-[#3B0F1E] overflow-hidden">
+        {heroImg && (
+          <div className="absolute inset-y-0 right-0 w-full md:w-3/5">
+            <img src={heroImg} alt="Featured couture" className="w-full h-full object-cover opacity-50 md:opacity-90" />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#3B0F1E] via-[#3B0F1E]/70 md:via-[#3B0F1E]/30 to-transparent" />
           </div>
         )}
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 py-12 sm:py-16 text-center space-y-4">
-          <span className="inline-flex items-center gap-1.5 text-[#DFCA95] text-[10px] font-bold uppercase tracking-widest">
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-8 py-16 sm:py-24 md:min-h-[460px] flex flex-col justify-center">
+          <span className="inline-flex items-center gap-2 text-[#D9B97A] text-[10px] font-bold uppercase tracking-[0.3em]">
             <Sparkles className="w-3 h-3" />
             <span>Curated Bridal Collection</span>
           </span>
-          <h2 className="text-2xl sm:text-4xl font-black font-cinzel text-white max-w-3xl mx-auto leading-tight">
+          <h2 className="font-cormorant text-4xl sm:text-6xl text-white leading-[1.05] mt-4 max-w-xl">
             {wc.headline || 'Royal Pakistani Bridal & Groom Couture'}
           </h2>
-          <p className="text-xs sm:text-sm text-[#E4D3CE] max-w-2xl mx-auto leading-relaxed">
-            {wc.subheadline ||
-              'Explore our luxury handcrafted Lehengas, Signature Maxis, Ghararas, and Groom Sherwanis available for wedding rentals & purchase.'}
+          <p className="text-xs sm:text-sm text-[#E4D3CE] max-w-md leading-relaxed mt-4">
+            {wc.subheadline || 'Luxury handcrafted Lehengas, Maxis, Ghararas and Sherwanis, available for rent or purchase for your special day.'}
           </p>
-          <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => scrollToId('rsp-collection')}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#9E823E] via-[#C5A85C] to-[#DFCA95] text-[#2A0E18] text-xs font-black shadow-lg hover:brightness-110 transition cursor-pointer"
-            >
-              <span>Explore Collection</span>
-              <ChevronRight className="w-4 h-4" />
+          <div className="flex flex-wrap gap-3 mt-7">
+            <button type="button" onClick={() => scrollToId('rsp-collection')} className={goldBtn}>
+              Explore Collection <ChevronRight className="w-4 h-4" />
             </button>
-            <button
-              type="button"
-              onClick={() => openCustomOrder(null)}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-[#C5A85C]/60 bg-[#5E0F27]/70 hover:bg-[#7B1E3A] text-xs font-bold text-[#DFCA95] transition cursor-pointer"
-            >
-              <Scissors className="w-4 h-4" />
-              <span>Design Your Dream Dress</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setShow3DShowcase(true)}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[#5A2536] bg-[#2A1220]/90 hover:bg-[#C5A85C]/15 text-xs font-bold text-[#E4D3CE] transition cursor-pointer"
-            >
-              <Box className="w-4 h-4 text-[#C5A85C]" />
-              <span>360° 3D Studio</span>
+            <button type="button" onClick={() => openCustomOrder(null)} className={ghostBtn}>
+              <Scissors className="w-3.5 h-3.5" /> Design Your Dream Dress
             </button>
           </div>
+          <button type="button" onClick={() => setShow3DShowcase(true)} className="mt-5 self-start inline-flex items-center gap-1.5 text-[11px] text-[#D9B97A] hover:text-white cursor-pointer">
+            <Box className="w-3.5 h-3.5" /> Try the 360° 3D Couture Studio
+          </button>
         </div>
       </section>
 
-      {/* Auto-scrolling dress banner: tap any dress to see details / book */}
+      {/* Scrolling dress banner */}
       {marqueeLoop.length > 0 && (
-        <section aria-label="Featured collection" className="relative border-b border-[#5A2536]/70 bg-[#1F0B13] py-5">
+        <section aria-label="Featured collection" className="bg-[#F6E4DC] border-b border-[#EAD2C6] py-6">
           <style>{`
             .rsp-marquee{overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
             .rsp-marquee-track{display:flex;width:max-content;animation:rsp-scroll linear infinite}
@@ -451,9 +465,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
             @keyframes rsp-scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
             @media (prefers-reduced-motion:reduce){.rsp-marquee-track{animation:none}.rsp-marquee{overflow-x:auto}}
           `}</style>
-          <p className="text-center text-[10px] font-bold uppercase tracking-[0.3em] text-[#C5A85C] mb-3 font-cinzel">
-            Tap a dress to view &amp; book
-          </p>
+          <p className="text-center font-cormorant text-xl text-[#5E0F27] mb-3">Tap a dress to view details &amp; book</p>
           <div className="rsp-marquee">
             <div className="rsp-marquee-track" style={{ animationDuration: `${Math.max(30, marqueeLoop.length * 4)}s` }}>
               {[...marqueeLoop, ...marqueeLoop].map((d, i) => (
@@ -462,21 +474,13 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   type="button"
                   aria-hidden={i >= marqueeLoop.length}
                   tabIndex={i >= marqueeLoop.length ? -1 : 0}
-                  onClick={() => {
-                    setSelectedDress(d);
-                    setActivePhotoIdx(0);
-                  }}
-                  className="group relative shrink-0 w-40 sm:w-48 aspect-[3/4] mr-3.5 rounded-xl overflow-hidden border border-[#C5A85C]/30 hover:border-[#C5A85C] shadow-lg cursor-pointer"
+                  onClick={() => openDress(d)}
+                  className="group relative shrink-0 w-40 sm:w-48 aspect-[3/4] mr-3.5 overflow-hidden rounded-t-[80px] rounded-b-lg border border-[#C9A063]/60 hover:border-[#B58A4A] shadow-md cursor-pointer bg-white"
                 >
-                  <CloudImage
-                    src={d.images?.[0]}
-                    alt={d.name}
-                    fallbackText={d.name}
-                    className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
-                  />
-                  <div className="absolute inset-x-0 bottom-0 p-2.5 text-left bg-gradient-to-t from-[#16080D] via-[#16080D]/80 to-transparent">
-                    <p className="text-[11px] font-bold text-white font-cinzel line-clamp-1">{d.name}</p>
-                    <p className="text-[10px] text-[#DFCA95]">View details &amp; book</p>
+                  <CloudImage src={d.images?.[0]} alt={d.name} fallbackText={d.name} className="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
+                  <div className="absolute inset-x-0 bottom-0 p-2.5 text-center bg-gradient-to-t from-[#3B0F1E] via-[#3B0F1E]/70 to-transparent">
+                    <p className="text-[11px] font-semibold text-white line-clamp-1">{d.name}</p>
+                    <p className="text-[9px] uppercase tracking-widest text-[#E9D2A3]">View &amp; book</p>
                   </div>
                 </button>
               ))}
@@ -485,165 +489,145 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         </section>
       )}
 
-      {/* Custom dream-dress banner */}
-      <section className="border-b border-[#5A2536]/70 bg-gradient-to-r from-[#3A0F1F] via-[#5E0F27] to-[#3A0F1F]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 flex flex-col md:flex-row items-center justify-between gap-5 text-center md:text-left">
-          <div className="space-y-1.5 max-w-2xl">
-            <span className="inline-flex items-center gap-1.5 text-[#DFCA95] text-[10px] font-bold uppercase tracking-widest">
-              <Scissors className="w-3 h-3" />
-              <span>Made just for you</span>
-            </span>
-            <h3 className="text-xl sm:text-2xl font-black font-cinzel text-white">Imagine it. We will create it.</h3>
-            <p className="text-xs sm:text-sm text-[#E4D3CE] leading-relaxed">
-              Tell us your dream dress &mdash; colour, fabric, style, even a picture you love &mdash; and our designers will craft it for you.
-              Choose to rent it for your event or own it forever.
+      {/* Shop by occasion */}
+      {occasionTiles.length > 0 && (
+        <section id="rsp-occasions" className="bg-[#FBF1EC] py-10 sm:py-14">
+          <div className="max-w-7xl mx-auto px-4 sm:px-8 flex flex-col md:flex-row md:items-center gap-6">
+            <div className="md:w-56 shrink-0 space-y-3">
+              <h3 className="font-cormorant text-4xl text-[#3B0F1E] leading-tight">Shop By<br />Occasion</h3>
+              <div className="w-10 h-px bg-[#B58A4A]" />
+              <button type="button" onClick={() => pickFilter('ALL')} className={darkOutlineBtn}>
+                View all <ChevronRight className="w-3 h-3" />
+              </button>
+            </div>
+            <div className="flex-1 flex gap-4 overflow-x-auto pb-2">
+              {occasionTiles.map(({ flt, img }) => (
+                <button key={flt.id} type="button" onClick={() => pickFilter(flt.id)} className="group shrink-0 w-36 sm:w-40 text-center cursor-pointer">
+                  <div className="aspect-[3/4.2] overflow-hidden rounded-t-[70px] rounded-b-xl border border-[#C9A063]/60 bg-white">
+                    <img src={img} alt={flt.label} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
+                  </div>
+                  <p className="mt-2 font-cormorant text-lg text-[#3B0F1E]">{flt.label}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Split banners */}
+      {(bridalTile || partyTile) && (
+        <section className="grid grid-cols-1 md:grid-cols-2">
+          {splitBanner('Your Special Day', 'Bridal Couture', 'Handcrafted lehengas & maxis for the bride.', 'Shop Bridal', bridalTile)}
+          {splitBanner('Dress To Impress', 'Party Wear', 'Elegant looks for every celebration.', 'Shop Party Wear', partyTile)}
+        </section>
+      )}
+
+      {/* Custom order banner */}
+      <section className="bg-gradient-to-r from-[#F6E4DC] via-[#F0D5C8] to-[#F6E4DC] border-y border-[#EAD2C6]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-8 py-10 flex flex-col md:flex-row items-center justify-between gap-6 text-center md:text-left">
+          <div className="max-w-2xl space-y-2">
+            <p className="font-cormorant text-xl text-[#8A5A63]">Made just for you</p>
+            <h3 className="font-cormorant text-3xl sm:text-4xl text-[#3B0F1E]">Imagine it. We will create it.</h3>
+            <p className="text-xs sm:text-sm text-[#6B4A4F] leading-relaxed">
+              Tell us your dream dress &mdash; colour, fabric, style, even a picture you love &mdash; and our designers will craft it. Rent it for your event or own it forever.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => openCustomOrder(null)}
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-[#9E823E] via-[#C5A85C] to-[#DFCA95] text-[#2A0E18] text-sm font-black shadow-lg hover:brightness-110 transition cursor-pointer shrink-0"
-          >
-            <Scissors className="w-4 h-4" />
-            <span>Request a Custom Dress</span>
+          <button type="button" onClick={() => openCustomOrder(null)} className="inline-flex items-center gap-2 px-7 py-3.5 bg-[#3B0F1E] text-[#E9D2A3] text-[11px] font-bold uppercase tracking-[0.15em] shadow-lg hover:bg-[#5E0F27] transition cursor-pointer shrink-0">
+            <Scissors className="w-4 h-4" /> Request a Custom Dress
           </button>
         </div>
       </section>
 
-      {/* Filters & Search Toolbar */}
-      <section id="rsp-collection" className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-4 flex-1">
+      {/* Collection */}
+      <section id="rsp-collection" className="max-w-7xl w-full mx-auto px-4 sm:px-8 py-10 sm:py-14 space-y-6 flex-1">
+        <div className="text-center space-y-1">
+          <p className="font-cormorant text-xl text-[#8A5A63]">Browse &amp; Book</p>
+          <h3 className="font-cormorant text-4xl text-[#3B0F1E]">The Collection</h3>
+          <div className="w-10 h-px bg-[#B58A4A] mx-auto" />
+        </div>
+
         <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
           <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9C8481]" />
+            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9C7F7B]" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search dress name, color, fabric, or code..."
-              className="w-full rounded-xl border border-[#5A2536] bg-[#26101A] pl-10 pr-4 py-2.5 text-xs text-white placeholder-[#9C8481] focus:border-[#C5A85C] focus:outline-none"
+              placeholder="Search dress name, colour, fabric or code..."
+              className="w-full rounded-full border border-[#E3C9BC] bg-white pl-10 pr-4 py-2.5 text-xs text-[#3B0F1E] placeholder-[#9C7F7B] focus:border-[#B58A4A] focus:outline-none"
             />
           </div>
-
-          <div className="flex items-center gap-1.5 bg-[#26101A] p-1 rounded-xl border border-[#5A2536] text-xs self-start sm:self-auto">
+          <div className="flex items-center gap-1 bg-white p-1 rounded-full border border-[#E3C9BC] text-xs self-start sm:self-auto">
             {(['all', 'rental', 'sale'] as const).map((m) => (
               <button
                 key={m}
                 type="button"
                 onClick={() => setModeFilter(m)}
-                className={`px-3 py-1.5 rounded-lg font-bold capitalize transition cursor-pointer ${
-                  modeFilter === m ? 'bg-[#C5A85C] text-black' : 'text-[#C2AAA6] hover:text-white'
-                }`}
+                className={`px-3.5 py-1.5 rounded-full font-semibold transition cursor-pointer ${modeFilter === m ? 'bg-[#3B0F1E] text-[#E9D2A3]' : 'text-[#6B4A4F] hover:text-[#3B0F1E]'}`}
               >
-                {m === 'all' ? 'All Couture' : m === 'rental' ? 'For Rent' : 'For Sale'}
+                {m === 'all' ? 'All' : m === 'rental' ? 'For Rent' : 'For Sale'}
               </button>
             ))}
           </div>
         </div>
 
-        {/* Category Pills */}
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-2 justify-center">
           {DRESS_QUICK_FILTERS.map((flt) => (
             <button
               key={flt.id}
               type="button"
               onClick={() => setDressFilter(flt.id)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                dressFilter === flt.id
-                  ? 'bg-[#C5A85C] text-black font-bold'
-                  : 'bg-[#26101A] border border-[#5A2536] text-[#E4D3CE] hover:border-[#5A2536]'
-              }`}
+              className={`px-4 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${dressFilter === flt.id ? 'bg-[#3B0F1E] text-[#E9D2A3]' : 'bg-white/70 border border-[#E3C9BC] text-[#5E0F27] hover:border-[#B58A4A]'}`}
             >
               {flt.label}
             </button>
           ))}
         </div>
 
-        {/* Catalog Grid */}
         {loading ? (
-          <div className="py-16 text-center text-xs text-[#C2AAA6]">
-            Loading {effectiveCatalog.businessName} catalog...
-          </div>
+          <div className="py-16 text-center text-xs text-[#8A5A63]">Loading {effectiveCatalog.businessName} catalog...</div>
         ) : filteredDresses.length === 0 ? (
-          <div className="py-16 text-center text-xs text-[#9C8481] rounded-2xl border border-[#5A2536] bg-[#22101A]">
-            No couture dresses matched your search filter.
-          </div>
+          <div className="py-16 text-center text-xs text-[#8A5A63] border border-[#EAD2C6] bg-white/60 rounded-xl">No dresses matched your search.</div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 pt-2">
+          <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
             {filteredDresses.map((dress) => (
               <div
                 key={dress.id}
-                onClick={() => {
-                  setSelectedDress(dress);
-                  setActivePhotoIdx(0);
-                }}
-                className="couture-card-3d group rounded-2xl border border-[#5A2536] bg-[#26101A] overflow-hidden hover:border-[#C5A85C]/60 cursor-pointer flex flex-col justify-between shadow-lg"
+                onClick={() => openDress(dress)}
+                className="group bg-white border border-[#EAD2C6] rounded-xl overflow-hidden hover:border-[#B58A4A] hover:shadow-xl transition cursor-pointer flex flex-col justify-between"
               >
                 <div>
-                  <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#1A0A10]">
-                    <CloudImage
-                      src={dress.images?.[0]}
-                      alt={dress.name}
-                      fallbackText={dress.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
-                    />
+                  <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#F6E4DC]">
+                    <CloudImage src={dress.images?.[0]} alt={dress.name} fallbackText={dress.name} className="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
                     {showAvailability && (
-                      <span
-                        className={`absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                          dress.status === 'available'
-                            ? 'bg-emerald-600/90 text-white'
-                            : dress.status === 'rented'
-                            ? 'bg-amber-600/90 text-white'
-                            : 'bg-zinc-800/90 text-zinc-200'
-                        }`}
-                      >
+                      <span className={`absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${dress.status === 'available' ? 'bg-[#3B0F1E]/90 text-[#E9D2A3]' : 'bg-white/90 text-[#8A5A63]'}`}>
                         {dress.status === 'available' ? 'Available' : dress.status}
                       </span>
                     )}
-                    {dress.sku && (
-                      <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded bg-[#16080D]/80 border border-[#5A2536] text-[10px] font-mono text-[#DFCA95]">
-                        {dress.sku}
-                      </span>
-                    )}
                   </div>
-
-                  <div className="p-4 space-y-1.5">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#C5A85C] font-cinzel">
-                      {dress.category} • {dress.subcategory}
-                    </p>
-                    <h3 className="text-sm font-bold text-white line-clamp-1 font-cinzel">{dress.name}</h3>
-                    <p className="text-[11px] text-[#C2AAA6] line-clamp-1">
-                      {dress.color} • {dress.fabric} • Size {dress.size}
-                    </p>
+                  <div className="p-3 sm:p-4 space-y-1 text-center">
+                    <p className="text-[10px] uppercase tracking-[0.2em] text-[#B58A4A]">{dress.category}</p>
+                    <h3 className="font-cormorant text-lg sm:text-xl text-[#3B0F1E] line-clamp-1">{dress.name}</h3>
+                    <p className="text-[11px] text-[#8A5A63] line-clamp-1">{dress.color} • {dress.fabric} • Size {dress.size}</p>
                   </div>
                 </div>
-
-                <div className="px-4 pb-4 pt-2 border-t border-[#5A2536] flex items-center justify-between gap-2">
+                <div className="px-3 sm:px-4 pb-4 flex flex-col items-center gap-2">
                   {showPrices ? (
-                    <div className="text-xs">
-                      {dress.availableFor !== 'sale_only' && (
-                        <p className="text-[#DFCA95] font-bold">
-                          Rent: {formatPKR(dress.defaultRentalPrice)}
-                        </p>
-                      )}
-                      {dress.availableFor !== 'rental_only' && dress.defaultSellingPrice > 0 && (
-                        <p className="text-[10px] text-[#C2AAA6]">
-                          Buy: {formatPKR(dress.defaultSellingPrice)}
-                        </p>
-                      )}
+                    <div className="text-xs text-center">
+                      {dress.availableFor !== 'sale_only' && <p className="text-[#5E0F27] font-bold">Rent: {formatPKR(dress.defaultRentalPrice)}</p>}
+                      {dress.availableFor !== 'rental_only' && dress.defaultSellingPrice > 0 && <p className="text-[10px] text-[#8A5A63]">Buy: {formatPKR(dress.defaultSellingPrice)}</p>}
                     </div>
                   ) : (
-                    <span className="text-[11px] text-[#DFCA95] font-semibold">Price on Inquiry</span>
+                    <span className="text-[11px] text-[#5E0F27] font-semibold">Price on Inquiry</span>
                   )}
-
                   <a
                     href={buildWhatsappInquiry(dress)}
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={(e) => e.stopPropagation()}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#C5A85C]/15 border border-[#C5A85C]/50 text-[#DFCA95] hover:bg-[#C5A85C]/25 text-[11px] font-bold"
+                    className={darkOutlineBtn}
                   >
-                    <MessageCircle className="w-3 h-3" />
-                    <span>Inquire</span>
+                    <MessageCircle className="w-3 h-3" /> Inquire
                   </a>
                 </div>
               </div>
@@ -652,94 +636,96 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         )}
       </section>
 
-      {/* Footer Contact Info */}
-      <footer className="border-t border-[#5A2536] bg-[#1F0B13] py-8 px-4 sm:px-6 text-xs text-[#C2AAA6]">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <div className="space-y-1">
-            <h4 className="font-cinzel font-bold text-[#DFCA95] text-sm">
-              {effectiveCatalog.businessName}
-            </h4>
+      {/* New arrivals */}
+      {newArrivals.length > 0 && (
+        <section className="bg-[#F6E4DC] border-t border-[#EAD2C6] py-10 sm:py-14">
+          <div className="max-w-7xl mx-auto px-4 sm:px-8 space-y-6">
+            <div className="text-center space-y-1">
+              <p className="font-cormorant text-xl text-[#8A5A63]">Just Added</p>
+              <h3 className="font-cormorant text-4xl text-[#3B0F1E]">New Arrivals</h3>
+              <div className="w-10 h-px bg-[#B58A4A] mx-auto" />
+            </div>
+            <div className="grid grid-cols-3 md:grid-cols-6 gap-3 sm:gap-4">
+              {newArrivals.map((d) => (
+                <button key={d.id} type="button" onClick={() => openDress(d)} className="group text-center cursor-pointer">
+                  <div className="aspect-[3/4] overflow-hidden rounded-lg border border-[#E3C9BC] bg-white">
+                    <CloudImage src={d.images?.[0]} alt={d.name} fallbackText={d.name} className="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
+                  </div>
+                  <p className="mt-1.5 text-[11px] text-[#3B0F1E] font-semibold line-clamp-1">{d.name}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* How it works */}
+      <section className="bg-[#FBF1EC] py-10 border-t border-[#EAD2C6]">
+        <div className="max-w-5xl mx-auto px-4 sm:px-8 grid grid-cols-1 sm:grid-cols-3 gap-6 text-center">
+          {[
+            ['Choose', 'Browse the collection or design your own dress.'],
+            ['Book on WhatsApp', 'Rent or buy in a few taps, we reply personally.'],
+            ['Visit & Fit', 'Custom fitting & matching accessories at our showroom.'],
+          ].map(([t, d]) => (
+            <div key={t} className="space-y-1.5">
+              <Sparkles className="w-4 h-4 text-[#B58A4A] mx-auto" />
+              <h4 className="font-cormorant text-2xl text-[#3B0F1E]">{t}</h4>
+              <p className="text-xs text-[#6B4A4F] leading-relaxed">{d}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="bg-[#3B0F1E] py-9 px-4 sm:px-8 text-xs text-[#E4D3CE]">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-start sm:items-center gap-5">
+          <div className="space-y-1.5">
+            <h4 className="font-cormorant text-2xl text-[#E9D2A3]">{effectiveCatalog.businessName}</h4>
             {effectiveCatalog.address && (
-              <p className="flex items-center gap-1.5 text-[11px]">
-                <MapPin className="w-3.5 h-3.5 text-[#C5A85C] shrink-0" />
-                <span>{effectiveCatalog.address}</span>
-              </p>
+              <p className="flex items-center gap-1.5 text-[11px]"><MapPin className="w-3.5 h-3.5 text-[#D9B97A] shrink-0" /><span>{effectiveCatalog.address}</span></p>
             )}
             {effectiveCatalog.phone && (
-              <p className="flex items-center gap-1.5 text-[11px]">
-                <Phone className="w-3.5 h-3.5 text-[#C5A85C] shrink-0" />
-                <span>{effectiveCatalog.phone}</span>
-              </p>
+              <p className="flex items-center gap-1.5 text-[11px]"><Phone className="w-3.5 h-3.5 text-[#D9B97A] shrink-0" /><span>{effectiveCatalog.phone}</span></p>
             )}
           </div>
-
           <div className="flex flex-wrap items-center gap-3">
             {effectiveCatalog.socialLinks?.instagram && (
-              <a
-                href={effectiveCatalog.socialLinks.instagram}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#5A2536] hover:border-[#C5A85C] text-[#E4D3CE]"
-              >
-                <Instagram className="w-3.5 h-3.5 text-[#C5A85C]" />
-                <span>Instagram</span>
+              <a href={effectiveCatalog.socialLinks.instagram} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#D9B97A]/50 hover:bg-[#D9B97A]/15">
+                <Instagram className="w-3.5 h-3.5 text-[#D9B97A]" /><span>Instagram</span>
               </a>
             )}
             {effectiveCatalog.socialLinks?.facebook && (
-              <a
-                href={effectiveCatalog.socialLinks.facebook}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#5A2536] hover:border-[#C5A85C] text-[#E4D3CE]"
-              >
-                <Facebook className="w-3.5 h-3.5 text-[#C5A85C]" />
-                <span>Facebook</span>
+              <a href={effectiveCatalog.socialLinks.facebook} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#D9B97A]/50 hover:bg-[#D9B97A]/15">
+                <Facebook className="w-3.5 h-3.5 text-[#D9B97A]" /><span>Facebook</span>
               </a>
             )}
           </div>
         </div>
       </footer>
 
-      {/* Dress Detail Modal */}
+      {/* Dress detail modal */}
       {selectedDress && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-3 sm:p-4">
-          <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-[#C5A85C]/50 bg-[#22101A] p-4 sm:p-6 shadow-2xl space-y-4">
-            <div className="flex items-start justify-between gap-2 pb-2 border-b border-[#5A2536]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#16080D]/80 backdrop-blur-sm p-3 sm:p-4" onClick={() => setSelectedDress(null)}>
+          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-xl border border-[#D9B97A]/60 bg-[#FBF1EC] p-4 sm:p-6 shadow-2xl space-y-4">
+            <div className="flex items-start justify-between gap-2 pb-2 border-b border-[#EAD2C6]">
               <div>
-                <p className="text-[10px] uppercase tracking-wider text-[#C5A85C] font-bold">
-                  {selectedDress.category} • {selectedDress.subcategory}
-                </p>
-                <h3 className="text-lg font-bold font-cinzel text-white">{selectedDress.name}</h3>
+                <p className="text-[10px] uppercase tracking-[0.2em] text-[#B58A4A] font-bold">{selectedDress.category} • {selectedDress.subcategory}</p>
+                <h3 className="font-cormorant text-3xl text-[#3B0F1E] leading-tight">{selectedDress.name}</h3>
               </div>
-              <button
-                type="button"
-                onClick={() => setSelectedDress(null)}
-                className="p-1.5 rounded-lg text-[#C2AAA6] hover:text-white cursor-pointer"
-              >
+              <button type="button" onClick={() => setSelectedDress(null)} className="p-1.5 text-[#8A5A63] hover:text-[#3B0F1E] cursor-pointer" aria-label="Close">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <div className="aspect-[3/4] rounded-xl overflow-hidden border border-[#5A2536] bg-black">
-                  <CloudImage
-                    src={selectedDress.images?.[activePhotoIdx] || selectedDress.images?.[0]}
-                    alt={selectedDress.name}
-                    className="w-full h-full object-cover"
-                  />
+                <div className="aspect-[3/4] rounded-lg overflow-hidden border border-[#E3C9BC] bg-white">
+                  <CloudImage src={selectedDress.images?.[activePhotoIdx] || selectedDress.images?.[0]} alt={selectedDress.name} className="w-full h-full object-cover" />
                 </div>
                 {(selectedDress.images?.length || 0) > 1 && (
                   <div className="flex gap-2 overflow-x-auto pb-1">
                     {selectedDress.images.map((img, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => setActivePhotoIdx(idx)}
-                        className={`w-14 h-16 rounded-lg overflow-hidden border shrink-0 cursor-pointer ${
-                          activePhotoIdx === idx ? 'border-[#C5A85C]' : 'border-[#5A2536] opacity-70'
-                        }`}
-                      >
+                      <button key={idx} type="button" onClick={() => setActivePhotoIdx(idx)} className={`w-14 h-16 rounded-md overflow-hidden border shrink-0 cursor-pointer ${activePhotoIdx === idx ? 'border-[#B58A4A]' : 'border-[#E3C9BC] opacity-70'}`}>
                         <CloudImage src={img} alt={`${selectedDress.name} ${idx + 1}`} className="w-full h-full object-cover" />
                       </button>
                     ))}
@@ -749,88 +735,54 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
 
               <div className="space-y-3 text-xs">
                 <div className="grid grid-cols-2 gap-2">
-                  <div className="p-2.5 rounded-xl bg-[#2E1420] border border-[#5A2536]">
-                    <span className="text-[10px] text-[#C2AAA6] block">Color</span>
-                    <strong className="text-white">{selectedDress.color || 'Signature'}</strong>
-                  </div>
-                  <div className="p-2.5 rounded-xl bg-[#2E1420] border border-[#5A2536]">
-                    <span className="text-[10px] text-[#C2AAA6] block">Size</span>
-                    <strong className="text-white">{selectedDress.size}</strong>
-                  </div>
-                  <div className="p-2.5 rounded-xl bg-[#2E1420] border border-[#5A2536]">
-                    <span className="text-[10px] text-[#C2AAA6] block">Fabric</span>
-                    <strong className="text-white">{selectedDress.fabric || 'Designer Couture'}</strong>
-                  </div>
-                  <div className="p-2.5 rounded-xl bg-[#2E1420] border border-[#5A2536]">
-                    <span className="text-[10px] text-[#C2AAA6] block">Code / Serial</span>
-                    <strong className="text-[#DFCA95] font-mono">{selectedDress.sku || selectedDress.id}</strong>
-                  </div>
+                  {[
+                    ['Colour', selectedDress.color || 'Signature'],
+                    ['Size', selectedDress.size],
+                    ['Fabric', selectedDress.fabric || 'Designer Couture'],
+                    ['Code', selectedDress.sku || selectedDress.id],
+                  ].map(([k, v]) => (
+                    <div key={k} className="p-2.5 rounded-lg bg-white border border-[#EAD2C6]">
+                      <span className="text-[10px] text-[#8A5A63] block">{k}</span>
+                      <strong className="text-[#3B0F1E]">{v}</strong>
+                    </div>
+                  ))}
                 </div>
 
-                {selectedDress.description && (
-                  <p className="text-[#E4D3CE] leading-relaxed">{selectedDress.description}</p>
-                )}
+                {selectedDress.description && <p className="text-[#6B4A4F] leading-relaxed">{selectedDress.description}</p>}
 
                 {showPrices && (
-                  <div className="p-3 rounded-xl border border-[#C5A85C]/30 bg-[#C5A85C]/10 space-y-1">
+                  <div className="p-3 rounded-lg border border-[#D9B97A]/60 bg-[#F6E4DC] space-y-1">
                     {selectedDress.availableFor !== 'sale_only' && (
-                      <div className="flex justify-between">
-                        <span className="text-[#E4D3CE]">Rental Fee:</span>
-                        <strong className="text-[#DFCA95]">{formatPKR(selectedDress.defaultRentalPrice)}</strong>
-                      </div>
+                      <div className="flex justify-between"><span className="text-[#6B4A4F]">Rental Fee:</span><strong className="text-[#5E0F27]">{formatPKR(selectedDress.defaultRentalPrice)}</strong></div>
                     )}
                     {selectedDress.availableFor !== 'rental_only' && selectedDress.defaultSellingPrice > 0 && (
-                      <div className="flex justify-between">
-                        <span className="text-[#E4D3CE]">Purchase Price:</span>
-                        <strong className="text-white">{formatPKR(selectedDress.defaultSellingPrice)}</strong>
-                      </div>
+                      <div className="flex justify-between"><span className="text-[#6B4A4F]">Purchase Price:</span><strong className="text-[#3B0F1E]">{formatPKR(selectedDress.defaultSellingPrice)}</strong></div>
                     )}
                   </div>
                 )}
 
-                <div className="flex items-center gap-1.5 text-[11px] text-[#DFCA95]">
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <div className="flex items-center gap-1.5 text-[11px] text-[#5E0F27]">
+                  <CheckCircle2 className="w-4 h-4 shrink-0 text-[#B58A4A]" />
                   <span>Custom fitting &amp; matching accessories included at showroom</span>
                 </div>
 
                 <div className="grid grid-cols-1 gap-2 pt-1">
                   {selectedDress.availableFor !== 'sale_only' && (
-                    <a
-                      href={buildWhatsappInquiry(selectedDress, 'rent')}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-full py-3 rounded-xl bg-gradient-to-r from-[#9E823E] via-[#C5A85C] to-[#DFCA95] text-[#2A0E18] font-black flex items-center justify-center gap-2 hover:brightness-110 transition shadow-lg"
-                    >
-                      <MessageCircle className="w-4 h-4" />
-                      <span>Book / Rent this Dress</span>
+                    <a href={buildWhatsappInquiry(selectedDress, 'rent')} target="_blank" rel="noopener noreferrer" className={`${goldBtn} w-full py-3`}>
+                      <MessageCircle className="w-4 h-4" /> Book / Rent this Dress
                     </a>
                   )}
                   {selectedDress.availableFor !== 'rental_only' && (
-                    <a
-                      href={buildWhatsappInquiry(selectedDress, 'buy')}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-full py-3 rounded-xl bg-[#7B1E3A] hover:bg-[#8F2745] text-white font-bold flex items-center justify-center gap-2 transition shadow-lg border border-[#C5A85C]/30"
-                    >
-                      <Tag className="w-4 h-4" />
-                      <span>Buy this Dress</span>
+                    <a href={buildWhatsappInquiry(selectedDress, 'buy')} target="_blank" rel="noopener noreferrer" className="w-full py-3 bg-[#3B0F1E] hover:bg-[#5E0F27] text-[#E9D2A3] text-[11px] font-bold uppercase tracking-[0.15em] flex items-center justify-center gap-2 transition shadow">
+                      <Tag className="w-4 h-4" /> Buy this Dress
                     </a>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => openCustomOrder(selectedDress)}
-                    className="w-full py-2.5 rounded-xl border border-[#C5A85C]/50 text-[#DFCA95] hover:bg-[#C5A85C]/15 font-bold flex items-center justify-center gap-2 transition cursor-pointer"
-                  >
-                    <Scissors className="w-4 h-4" />
-                    <span>Want it customised? Request a similar design</span>
+                  <button type="button" onClick={() => openCustomOrder(selectedDress)} className={`${darkOutlineBtn} w-full py-2.5`}>
+                    <Scissors className="w-3.5 h-3.5" /> Want it customised? Request a similar design
                   </button>
                   {effectiveCatalog.phone && (
-                    <a
-                      href={`tel:${effectiveCatalog.phone.replace(/[^0-9+]/g, '')}`}
-                      className="w-full py-2 rounded-xl text-[#C2AAA6] hover:text-white text-center text-[11px] font-semibold flex items-center justify-center gap-1.5"
-                    >
-                      <Phone className="w-3.5 h-3.5" />
-                      <span>Call us: {effectiveCatalog.phone}</span>
+                    <a href={`tel:${effectiveCatalog.phone.replace(/[^0-9+]/g, '')}`} className="w-full py-2 text-[#8A5A63] hover:text-[#3B0F1E] text-center text-[11px] font-semibold flex items-center justify-center gap-1.5">
+                      <Phone className="w-3.5 h-3.5" /> Call us: {effectiveCatalog.phone}
                     </a>
                   )}
                 </div>
@@ -840,38 +792,24 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         </div>
       )}
 
-      {/* Custom Dream Dress request form */}
+      {/* Custom dream dress form */}
       {customOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-3 sm:p-4">
-          <div className="w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-2xl border border-[#C5A85C]/50 bg-[#22101A] p-4 sm:p-6 shadow-2xl space-y-4">
-            <div className="flex items-start justify-between gap-2 pb-2 border-b border-[#5A2536]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#16080D]/80 backdrop-blur-sm p-3 sm:p-4">
+          <div className="w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-xl border border-[#D9B97A]/60 bg-[#FBF1EC] p-4 sm:p-6 shadow-2xl space-y-4">
+            <div className="flex items-start justify-between gap-2 pb-2 border-b border-[#EAD2C6]">
               <div>
-                <p className="text-[10px] uppercase tracking-wider text-[#C5A85C] font-bold">Custom Order</p>
-                <h3 className="text-lg font-bold font-cinzel text-white">Design Your Dream Dress</h3>
-                {customRef && (
-                  <p className="text-[11px] text-[#C2AAA6] mt-0.5">Inspired by: {customRef.name}</p>
-                )}
+                <p className="text-[10px] uppercase tracking-[0.2em] text-[#B58A4A] font-bold">Custom Order</p>
+                <h3 className="font-cormorant text-3xl text-[#3B0F1E] leading-tight">Design Your Dream Dress</h3>
+                {customRef && <p className="text-[11px] text-[#8A5A63] mt-0.5">Inspired by: {customRef.name}</p>}
               </div>
-              <button
-                type="button"
-                onClick={() => setCustomOpen(false)}
-                className="p-1.5 rounded-lg text-[#C2AAA6] hover:text-white cursor-pointer"
-                aria-label="Close"
-              >
+              <button type="button" onClick={() => setCustomOpen(false)} className="p-1.5 text-[#8A5A63] hover:text-[#3B0F1E] cursor-pointer" aria-label="Close">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-1.5 bg-[#1F0B13] p-1 rounded-xl border border-[#5A2536] text-xs">
+            <div className="grid grid-cols-2 gap-1 bg-white p-1 rounded-full border border-[#E3C9BC] text-xs">
               {(['rent', 'buy'] as const).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => setCustomForm((f) => ({ ...f, mode: m }))}
-                  className={`py-2 rounded-lg font-bold transition cursor-pointer ${
-                    customForm.mode === m ? 'bg-[#C5A85C] text-[#2A0E18]' : 'text-[#C2AAA6] hover:text-white'
-                  }`}
-                >
+                <button key={m} type="button" onClick={() => setCustomForm((f) => ({ ...f, mode: m }))} className={`py-2 rounded-full font-semibold transition cursor-pointer ${customForm.mode === m ? 'bg-[#3B0F1E] text-[#E9D2A3]' : 'text-[#6B4A4F] hover:text-[#3B0F1E]'}`}>
                   {m === 'rent' ? 'I want to Rent it' : 'I want to Buy it'}
                 </button>
               ))}
@@ -887,18 +825,13 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               <input className={inputCls} placeholder="Size / measurements" value={customForm.size} onChange={(e) => setCustomForm((f) => ({ ...f, size: e.target.value }))} />
               <input className={inputCls} placeholder="Budget (optional)" value={customForm.budget} onChange={(e) => setCustomForm((f) => ({ ...f, budget: e.target.value }))} />
             </div>
-            <textarea
-              className={`${inputCls} min-h-[96px]`}
-              placeholder="Describe your dream dress: style, embroidery, sleeves, dupatta, anything you imagine... *"
-              value={customForm.notes}
-              onChange={(e) => setCustomForm((f) => ({ ...f, notes: e.target.value }))}
-            />
+            <textarea className={`${inputCls} min-h-[96px]`} placeholder="Describe your dream dress: style, embroidery, sleeves, dupatta, anything you imagine... *" value={customForm.notes} onChange={(e) => setCustomForm((f) => ({ ...f, notes: e.target.value }))} />
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-[#E4D3CE]">Reference pictures (up to 3)</span>
+                <span className="text-[11px] font-semibold text-[#5E0F27]">Reference pictures (up to 3)</span>
                 {customPhotos.length < 3 && (
-                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#C5A85C]/50 text-[#DFCA95] hover:bg-[#C5A85C]/15 text-[11px] font-bold cursor-pointer">
+                  <label className={darkOutlineBtn}>
                     {customUploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ImagePlus className="w-3.5 h-3.5" />}
                     <span>{customUploading ? 'Uploading...' : 'Add picture'}</span>
                     <input type="file" accept="image/*" multiple className="hidden" disabled={customUploading} onChange={handleCustomPhotos} />
@@ -908,14 +841,9 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               {customPhotos.length > 0 && (
                 <div className="flex gap-2">
                   {customPhotos.map((u, i) => (
-                    <div key={u} className="relative w-16 h-20 rounded-lg overflow-hidden border border-[#5A2536]">
+                    <div key={u} className="relative w-16 h-20 rounded-md overflow-hidden border border-[#E3C9BC]">
                       <img src={u} alt={`Reference ${i + 1}`} className="w-full h-full object-cover" />
-                      <button
-                        type="button"
-                        onClick={() => setCustomPhotos((p) => p.filter((x) => x !== u))}
-                        className="absolute top-0.5 right-0.5 p-0.5 rounded bg-black/70 text-white cursor-pointer"
-                        aria-label="Remove picture"
-                      >
+                      <button type="button" onClick={() => setCustomPhotos((p) => p.filter((x) => x !== u))} className="absolute top-0.5 right-0.5 p-0.5 rounded bg-black/70 text-white cursor-pointer" aria-label="Remove picture">
                         <X className="w-3 h-3" />
                       </button>
                     </div>
@@ -924,23 +852,16 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               )}
             </div>
 
-            {customError && <p className="text-[11px] text-rose-300">{customError}</p>}
+            {customError && <p className="text-[11px] text-red-700">{customError}</p>}
 
-            <button
-              type="button"
-              onClick={submitCustomOrder}
-              disabled={customUploading}
-              className="w-full py-3 rounded-xl bg-gradient-to-r from-[#9E823E] via-[#C5A85C] to-[#DFCA95] text-[#2A0E18] font-black flex items-center justify-center gap-2 hover:brightness-110 transition shadow-lg cursor-pointer disabled:opacity-60"
-            >
-              <MessageCircle className="w-4 h-4" />
-              <span>Send my request on WhatsApp</span>
+            <button type="button" onClick={submitCustomOrder} disabled={customUploading} className={`${goldBtn} w-full py-3.5 disabled:opacity-60`}>
+              <MessageCircle className="w-4 h-4" /> Send my request on WhatsApp
             </button>
-            <p className="text-[10px] text-center text-[#9C8481]">
-              Your request opens in WhatsApp so we can confirm the design, price and timeline with you directly.
-            </p>
+            <p className="text-[10px] text-center text-[#8A5A63]">Your request opens in WhatsApp so we can confirm the design, price and timeline with you directly.</p>
           </div>
         </div>
       )}
+
       <Couture3DModal
         isOpen={show3DShowcase}
         onClose={() => setShow3DShowcase(false)}
