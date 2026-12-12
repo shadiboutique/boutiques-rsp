@@ -106,14 +106,20 @@ const MainLayout: React.FC = () => {
       <StorefrontView
         shopIdParam={urlParams.shopParam}
         isPublicStandalone={true}
-        onExitPreview={() => {
-          setPublicWebsiteMode(false);
-          if (window.location.search.includes('view=website')) {
-            const url = new URL(window.location.href);
-            url.searchParams.delete('view');
-            window.history.replaceState({}, '', url.toString());
-          }
-        }}
+        // Customers who open the public website link (/shop or ?view=website) must NOT see the
+        // "Admin Portal" button. It only appears when staff open the website from the login screen.
+        onExitPreview={
+          urlParams.isWebsiteUrl
+            ? undefined
+            : () => {
+                setPublicWebsiteMode(false);
+                if (window.location.search.includes('view=website')) {
+                  const url = new URL(window.location.href);
+                  url.searchParams.delete('view');
+                  window.history.replaceState({}, '', url.toString());
+                }
+              }
+        }
       />
     );
   }
