@@ -9,6 +9,7 @@ import React, {
 } from 'react';
 import {
   Product,
+  NewProductInput,
   Category,
   Booking,
   BookingLineItem,
@@ -231,6 +232,7 @@ interface BoutiqueContextType {
   ) => Promise<Product>;
   updateProduct: (id: string, updates: Partial<Product>) => Promise<void>;
   deleteProduct: (id: string) => Promise<void>;
+  importProducts: (items: NewProductInput[]) => Promise<{ added: number; skipped: number }>;
 
   // Category Actions
   addCategory: (cat: Omit<Category, 'id'>) => Promise<void>;
@@ -3696,6 +3698,57 @@ export const BoutiqueProvider: React.FC<{ children: ReactNode }> = ({ children }
     return newProd;
   };
 
+  // Bulk import (CSV). Unique ids per row; rows whose code/SKU already exists are skipped.
+  const importProducts = async (items: NewProductInput[]): Promise<{ added: number; skipped: number }> => {
+    const existing = new Set(products.map((p) => (p.sku || '').trim().toLowerCase()).filter(Boolean));
+    const nowIso = new Date().toISOString();
+    const stamp = Date.now();
+    const fresh: Product[] = [];
+    let skipped = 0;
+    items.forEach((it, i) => {
+      const key = (it.sku || '').trim().toLowerCase();
+      if (key && existing.has(key)) {
+        skipped++;
+        return;
+      }
+      if (key) existing.add(key);
+      fresh.push({
+        ...it,
+        id: `prod-${stamp}-${i}`,
+        rentalCount: 0,
+        totalRentalRevenue: 0,
+        totalSalesRevenue: 0,
+        maintenanceCosts: 0,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      });
+    });
+    if (fresh.length === 0) return { added: 0, skipped };
+
+    setProducts((prev) => [...fresh, ...prev]);
+
+    // create any categories that do not exist yet (with their subcategories)
+    const haveCats = new Set(categories.map((c) => c.name.trim().toLowerCase()));
+    const newCats = new Map<string, Set<string>>();
+    fresh.forEach((p) => {
+      const n = p.category.trim();
+      if (!n || haveCats.has(n.toLowerCase())) return;
+      if (!newCats.has(n)) newCats.set(n, new Set());
+      if (p.subcategory.trim()) newCats.get(n)!.add(p.subcategory.trim());
+    });
+    let ci = 0;
+    for (const [name, subs] of newCats) {
+      const cat: Category = { id: `cat-${stamp}-${ci++}`, name, subcategories: Array.from(subs) };
+      setCategories((prev) => [...prev, cat]);
+      await syncDoc('categories', cat.id, cat as unknown as Record<string, unknown>);
+    }
+    for (const p of fresh) {
+      await syncDoc('products', p.id, p as unknown as Record<string, unknown>);
+    }
+    addAuditLog('Products Imported', `Imported ${fresh.length} dresses from CSV (${skipped} duplicates skipped)`, 'Product', 'bulk-import');
+    return { added: fresh.length, skipped };
+  };
+
   const updateProduct = async (id: string, updates: Partial<Product>) => {
     const nowIso = new Date().toISOString();
     setProducts((prev) =>
@@ -4676,6 +4729,7 @@ export const BoutiqueProvider: React.FC<{ children: ReactNode }> = ({ children }
         addProduct,
         updateProduct,
         deleteProduct,
+        importProducts,
         addCategory,
         updateCategory,
         deleteCategory,

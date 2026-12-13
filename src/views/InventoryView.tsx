@@ -8,6 +8,7 @@ import { QRCodeImage } from '../components/QRCodeImage';
 import { CloudImage } from '../components/CloudImage';
 import { downloadInventoryListPdf } from '../lib/pdfExportUtils';
 import { downloadCsvFile, getKarachiDateString, addDaysToDateStr } from '../lib/dateUtils';
+import { parseInventoryCsv, type InventoryImportResult } from '../lib/inventoryCsvImport';
 import {
   Plus,
   Search,
@@ -62,6 +63,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({ onSellClick }) => 
     addProduct,
     updateProduct,
     deleteProduct,
+    importProducts,
     getCategoryAccessories,
     getAvailableQuantityForDates,
     hasPermission,
@@ -181,6 +183,39 @@ export const InventoryView: React.FC<InventoryViewProps> = ({ onSellClick }) => 
       filterSummary: activeFilterSummary,
       includeFinancials: canSeeFinancials,
     });
+  };
+
+  const [importPreview, setImportPreview] = useState<(InventoryImportResult & { fileName: string; dupCount: number }) | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [importMsg, setImportMsg] = useState<string | null>(null);
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setImportMsg(null);
+    try {
+      const result = parseInventoryCsv(await file.text());
+      const existing = new Set(products.map((p) => (p.sku || '').trim().toLowerCase()));
+      const dupCount = result.items.filter((i) => existing.has((i.sku || '').trim().toLowerCase())).length;
+      setImportPreview({ ...result, fileName: file.name, dupCount });
+    } catch {
+      setImportMsg('Could not read that file. Please choose a .csv inventory file.');
+    }
+  };
+
+  const confirmImport = async () => {
+    if (!importPreview) return;
+    setImporting(true);
+    try {
+      const { added, skipped } = await importProducts(importPreview.items);
+      setImportMsg(`Imported ${added} dresses${skipped ? ` (${skipped} already existed and were skipped)` : ''}.`);
+      setImportPreview(null);
+    } catch {
+      setImportMsg('Import failed. Nothing more was added; please try again.');
+    } finally {
+      setImporting(false);
+    }
   };
 
   const handleExportInventoryCsv = () => {
@@ -463,6 +498,51 @@ export const InventoryView: React.FC<InventoryViewProps> = ({ onSellClick }) => 
 
   return (
     <div className="space-y-6">
+      {importMsg && (
+        <div className="rounded-xl border border-[#C5A85C]/50 bg-[#C5A85C]/10 px-4 py-2.5 text-xs text-[#DFCA95] flex justify-between gap-3">
+          <span>{importMsg}</span>
+          <button type="button" onClick={() => setImportMsg(null)} className="font-bold cursor-pointer">OK</button>
+        </div>
+      )}
+      {importPreview && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3">
+          <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-[#C5A85C]/50 bg-[#121317] p-5 space-y-4">
+            <div>
+              <h3 className="text-base font-bold font-cinzel text-[#DFCA95]">Import preview</h3>
+              <p className="text-[11px] text-zinc-400">{importPreview.fileName}</p>
+            </div>
+            <div className="grid grid-cols-3 gap-2 text-center text-xs">
+              <div className="rounded-lg border border-zinc-800 p-2"><p className="text-lg font-bold text-white">{importPreview.items.length}</p><p className="text-zinc-400">dresses in file</p></div>
+              <div className="rounded-lg border border-zinc-800 p-2"><p className="text-lg font-bold text-emerald-400">{importPreview.items.length - importPreview.dupCount}</p><p className="text-zinc-400">will be added</p></div>
+              <div className="rounded-lg border border-zinc-800 p-2"><p className="text-lg font-bold text-amber-400">{importPreview.dupCount}</p><p className="text-zinc-400">already exist (skipped)</p></div>
+            </div>
+            {importPreview.lowRentalCount > 0 && (
+              <p className="text-[11px] text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-lg p-2.5">
+                {importPreview.lowRentalCount} dresses have a rental price of Rs 1 or less in the file. They will be imported exactly as written, so remember to set their real prices afterwards.
+              </p>
+            )}
+            {importPreview.errors.length > 0 && (
+              <ul className="text-[11px] text-red-300 list-disc pl-4">{importPreview.errors.slice(0, 5).map((er) => <li key={er}>{er}</li>)}</ul>
+            )}
+            <div className="max-h-48 overflow-y-auto rounded-lg border border-zinc-800 text-[11px]">
+              {importPreview.items.slice(0, 8).map((i) => (
+                <div key={i.sku} className="flex justify-between gap-2 px-3 py-1.5 border-b border-zinc-800/60 text-zinc-300">
+                  <span className="truncate">{i.sku} · {i.name}</span>
+                  <span className="shrink-0 text-zinc-500">{i.category} · qty {i.availableQuantity}</span>
+                </div>
+              ))}
+              {importPreview.items.length > 8 && <p className="px-3 py-1.5 text-zinc-500">...and {importPreview.items.length - 8} more</p>}
+            </div>
+            <div className="flex gap-2 justify-end">
+              <button type="button" onClick={() => setImportPreview(null)} disabled={importing} className="px-4 py-2 rounded-xl border border-zinc-700 text-xs text-zinc-300 cursor-pointer">Cancel</button>
+              <button type="button" onClick={confirmImport} disabled={importing || importPreview.items.length === importPreview.dupCount} className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#C5A85C] to-[#9E823E] text-xs font-bold text-black cursor-pointer disabled:opacity-50">
+                {importing ? 'Importing...' : `Import ${importPreview.items.length - importPreview.dupCount} dresses`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Top Bar with Add Button */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-4 border-b border-zinc-800">
         <div>
@@ -484,6 +564,17 @@ export const InventoryView: React.FC<InventoryViewProps> = ({ onSellClick }) => 
             <Download className="w-3.5 h-3.5 text-[#C5A85C]" />
             <span>CSV</span>
           </button>
+
+          {isOwner && (
+            <label
+              className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-2 text-xs font-semibold text-zinc-200 hover:text-white hover:border-[#C5A85C] transition cursor-pointer"
+              title="Import dresses from a CSV file"
+            >
+              <Upload className="w-3.5 h-3.5 text-[#C5A85C]" />
+              <span>Import CSV</span>
+              <input type="file" accept=".csv,text/csv" className="hidden" onChange={handleImportFile} />
+            </label>
+          )}
 
           <button
             type="button"

@@ -152,6 +152,11 @@ export interface Product {
   updatedAt: string;
 }
 
+export type NewProductInput = Omit<
+  Product,
+  'id' | 'createdAt' | 'updatedAt' | 'rentalCount' | 'totalRentalRevenue' | 'totalSalesRevenue' | 'maintenanceCosts'
+>;
+
 export interface Category {
   id: string;
   name: string;
