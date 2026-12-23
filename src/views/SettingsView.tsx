@@ -1,3 +1,4 @@
+import { ThemeToggle } from '../components/ThemeToggle';
 import React, { useState, useEffect, useRef } from 'react';
 import { useBoutique } from '../context/BoutiqueContext';
 import { compressImageFile } from '../lib/imageUtils';
@@ -1068,6 +1069,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   return (
     <div className="max-w-4xl mx-auto space-y-6 pb-12">
+      <ThemeToggle />
+
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center pb-4 border-b border-zinc-800 gap-3">
         <div>
