@@ -45,11 +45,14 @@ export const AppLockScreen: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#070709] p-4 overflow-y-auto">
-      {/* Subtle Ambient Gold Radial Glow */}
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(197,168,92,0.12)_0%,transparent_65%)] pointer-events-none" />
-
-      <div className="relative w-full max-w-md rounded-3xl border border-[#C5A85C]/40 bg-[#101115] p-6 sm:p-8 shadow-[0_25px_70px_rgba(0,0,0,0.85)] space-y-6">
+    <div className="neo-page fixed inset-0 z-[100] flex items-center justify-center p-4 overflow-y-auto">
+      <div className="neo-shell my-auto">
+        <div className="neo-art" aria-hidden="true">
+          <div className={`lock ${verifying ? 'busy' : ''}`}><i /><b><em /></b></div>
+          <p>Secure Access</p>
+        </div>
+        <div className="neo-form space-y-5">
+          <h2 className="text-2xl font-bold">{language === 'ur' ? 'خوش آمدید' : 'Welcome back'}</h2>
         {/* Boutique Emblem & Owner */}
         <div className="text-center space-y-3">
           {settings.logoUrl ? (
@@ -91,32 +94,32 @@ export const AppLockScreen: React.FC = () => {
             <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-1.5 font-cinzel">
               {language === 'ur' ? 'ایپ کھولنے کے لیے پاس ورڈ درج کریں' : 'Enter App Access Password'}
             </label>
-            <div className="relative">
-              <KeyRound className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#C5A85C]" />
+            <div className="pin">
+              {Array.from({ length: Math.max(6, passwordInput.length) }, (_, n) => (
+                <span key={n} className={n < passwordInput.length ? 'on' : ''}>
+                  {n < passwordInput.length ? (showPassword ? passwordInput[n] : '●') : ''}
+                </span>
+              ))}
               <input
-                type={showPassword ? 'text' : 'password'}
+                type="password"
                 required
                 autoFocus
+                autoComplete="current-password"
+                aria-label="App access password"
                 value={passwordInput}
-                onChange={(e) => setPasswordInput(e.target.value)}
-                placeholder="Enter counter PIN..."
-                className="w-full rounded-xl border border-zinc-700 bg-[#17181D] pl-10 pr-10 py-3 text-sm text-white placeholder-zinc-500 focus:border-[#C5A85C] focus:outline-none tracking-wider"
+                onChange={(ev) => setPasswordInput(ev.target.value)}
               />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white cursor-pointer"
-                title={showPassword ? 'Hide password' : 'Show password'}
-              >
-                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
             </div>
+            <button type="button" onClick={() => setShowPassword(!showPassword)} className="mt-2 text-xs flex items-center gap-1.5 opacity-70">
+              {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              {showPassword ? 'Hide' : 'Show'}
+            </button>
           </div>
 
           <button
             type="submit"
             disabled={verifying}
-            className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#C5A85C] via-[#D4AF37] to-[#9E823E] text-black font-extrabold text-xs uppercase tracking-widest font-cinzel hover:brightness-110 active:scale-[0.99] transition shadow-lg cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
+            className="neo-btn"
           >
             <ShieldCheck className="w-4 h-4" />
             <span>
@@ -158,6 +161,7 @@ export const AppLockScreen: React.FC = () => {
             )}
           </div>
         </div>
+      </div>
       </div>
     </div>
   );

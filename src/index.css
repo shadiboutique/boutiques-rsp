@@ -214,7 +214,7 @@ html[lang="ur"] input::placeholder { line-height: 2; }
 
 /* ===== Dashboard tiles ===== */
 :root { --accent: #C5A85C; --tile: linear-gradient(145deg, rgba(48,44,52,.85), rgba(22,22,27,.85)); --ink: #fff; --lift: rgba(0,0,0,.45); }
-html[data-theme="light"] { --accent: #556B2F; --tile: linear-gradient(145deg, #ffffff, #fbeaec); --ink: #5A1227; --lift: rgba(90,18,39,.14); }
+html[data-theme="light"] { --accent: #84213B; --tile: linear-gradient(145deg, #ffffff, #fbeaec); --ink: #5A1227; --lift: rgba(90,18,39,.14); }
 .tile { background: var(--tile); color: var(--ink); border-radius: 22px; padding: 16px; border: 1px solid rgba(255,255,255,.1);
   box-shadow: 0 10px 24px var(--lift), inset 0 1px 0 rgba(255,255,255,.12); animation: rise .5s var(--spring) backwards;
   transition: transform .35s var(--spring), box-shadow .35s var(--spring); }
@@ -224,3 +224,26 @@ html[data-theme="light"] { --accent: #556B2F; --tile: linear-gradient(145deg, #f
 @keyframes grow { from { transform: scaleY(0); } }
 .gauge { width: 132px; height: 132px; border-radius: 50%; display: grid; place-items: center; }
 .gauge span { width: 102px; height: 102px; border-radius: 50%; background: var(--tile); display: grid; place-items: center; font-size: 24px; font-weight: 700; }
+
+/* ===== 3D lock screen ===== */
+.neo-page { --bg: #17131a; --hi: rgba(255,255,255,.06); --lo: rgba(0,0,0,.55); --a: #C5A85C; --on: #111; --txt: #f4eef0; background: var(--bg); color: var(--txt); }
+html[data-theme="light"] .neo-page { --bg: #f8e6e8; --hi: #ffffff; --lo: rgba(132,33,59,.22); --a: #84213B; --on: #fff; --txt: #3a0d1b; }
+.neo-shell { display: grid; width: min(100%, 860px); gap: 20px; padding: 20px; border-radius: 32px; background: var(--bg); box-shadow: 18px 18px 40px var(--lo), -12px -12px 32px var(--hi); animation: rise .6s var(--spring); }
+@media (min-width: 768px) { .neo-shell { grid-template-columns: 1fr 1.15fr; } }
+.neo-art { display: none; flex-direction: column; align-items: center; justify-content: center; gap: 28px; border-radius: 24px; box-shadow: inset 6px 6px 14px var(--lo), inset -6px -6px 14px var(--hi); }
+@media (min-width: 768px) { .neo-art { display: flex; } }
+.neo-art p { font-size: 11px; letter-spacing: .25em; text-transform: uppercase; opacity: .6; }
+.lock { display: flex; flex-direction: column; align-items: center; animation: float 4s ease-in-out infinite; }
+.lock i { width: 76px; height: 68px; border: 16px solid var(--a); border-bottom: 0; border-radius: 40px 40px 0 0; margin-bottom: -6px; }
+.lock b { width: 132px; height: 112px; border-radius: 28px; display: grid; place-items: center; background: linear-gradient(145deg, color-mix(in srgb, var(--a) 70%, white), var(--a)); box-shadow: 14px 18px 30px var(--lo), inset 4px 4px 8px rgba(255,255,255,.35), inset -6px -6px 12px rgba(0,0,0,.25); }
+.lock em { width: 22px; height: 38px; border-radius: 12px; background: var(--bg); }
+.lock.busy { animation: float .6s ease-in-out infinite; }
+@keyframes float { 50% { translate: 0 -10px; } }
+.pin { position: relative; display: flex; flex-wrap: wrap; gap: 8px; }
+.pin span { flex: 1 1 36px; height: 48px; display: grid; place-items: center; border-radius: 14px; font-weight: 700; box-shadow: inset 4px 4px 9px var(--lo), inset -4px -4px 9px var(--hi); transition: transform .3s var(--spring); }
+.pin span.on { transform: scale(1.06); color: var(--a); }
+.pin input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: text; }
+.pin:focus-within { outline: 2px solid var(--a); outline-offset: 5px; border-radius: 14px; }
+.neo-btn { width: 100%; padding: 14px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 16px; font-weight: 800; background: var(--a); color: var(--on); box-shadow: 8px 8px 18px var(--lo), -6px -6px 14px var(--hi); }
+.neo-btn:disabled { opacity: .6; }
+html[data-theme="light"] .text-gold-gradient { background-image: none !important; color: #5A1227 !important; -webkit-text-fill-color: #5A1227 !important; }
