@@ -1,3 +1,4 @@
+import { DashboardInsights } from '../components/DashboardInsights';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useBoutique } from '../context/BoutiqueContext';
 import { NavTab } from '../components/Sidebar';
@@ -246,150 +247,31 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ setActiveTab, onOp
         </div>
       </div>
 
-      {/* 14 Primary Live Statistics Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3">
-        {/* Total Products */}
-        <div className="rounded-xl border border-zinc-800 bg-[#141414] p-3.5 hover:border-[#D4AF37]/40 transition">
-          <div className="flex items-center justify-between text-zinc-400 mb-1">
-            <span className="text-[10px] uppercase font-bold tracking-wider font-cinzel">Total Products</span>
-            <Shirt className="w-3.5 h-3.5 text-[#D4AF37]" />
-          </div>
-          <p className="text-lg font-bold text-white font-cinzel">{totalProducts}</p>
-          <span className="text-[10px] text-zinc-500">In boutique catalog</span>
-        </div>
-
-        {/* Available Dresses */}
-        <div className="rounded-xl border border-zinc-800 bg-[#141414] p-3.5 hover:border-emerald-500/40 transition">
-          <div className="flex items-center justify-between text-zinc-400 mb-1">
-            <span className="text-[10px] uppercase font-bold tracking-wider font-cinzel">Available</span>
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-          </div>
-          <p className="text-lg font-bold text-emerald-300 font-cinzel">{availableDresses}</p>
-          <span className="text-[10px] text-zinc-500">Ready for booking</span>
-        </div>
-
-        {/* Currently Rented */}
-        <div className="rounded-xl border border-zinc-800 bg-[#141414] p-3.5 hover:border-amber-500/40 transition">
-          <div className="flex items-center justify-between text-zinc-400 mb-1">
-            <span className="text-[10px] uppercase font-bold tracking-wider font-cinzel">Rented Out</span>
-            <Truck className="w-3.5 h-3.5 text-amber-400" />
-          </div>
-          <p className="text-lg font-bold text-amber-300 font-cinzel">{currentlyRented}</p>
-          <span className="text-[10px] text-zinc-500">With clients</span>
-        </div>
-
-        {/* Today's Bookings */}
-        <div className="rounded-xl border border-zinc-800 bg-[#141414] p-3.5 hover:border-[#D4AF37]/40 transition">
-          <div className="flex items-center justify-between text-zinc-400 mb-1">
-            <span className="text-[10px] uppercase font-bold tracking-wider font-cinzel">Today Bookings</span>
-            <Calendar className="w-3.5 h-3.5 text-[#D4AF37]" />
-          </div>
-          <p className="text-lg font-bold text-white font-cinzel">{todayBookings}</p>
-          <span className="text-[10px] text-zinc-500">Booked today</span>
-        </div>
-
-        {/* Upcoming Bookings */}
-        <div className="rounded-xl border border-zinc-800 bg-[#141414] p-3.5 hover:border-sky-500/40 transition">
-          <div className="flex items-center justify-between text-zinc-400 mb-1">
-            <span className="text-[10px] uppercase font-bold tracking-wider font-cinzel">Upcoming</span>
-            <Clock className="w-3.5 h-3.5 text-sky-400" />
-          </div>
-          <p className="text-lg font-bold text-sky-300 font-cinzel">{upcomingBookings}</p>
-          <span className="text-[10px] text-zinc-500">Scheduled events</span>
-        </div>
-
-        {/* Today's Rental Revenue */}
-        <div className="rounded-xl border border-zinc-800 bg-[#141414] p-3.5 hover:border-[#D4AF37]/40 transition">
-          <div className="flex items-center justify-between text-zinc-400 mb-1">
-            <span className="text-[10px] uppercase font-bold tracking-wider font-cinzel">Today Rental</span>
-            <CreditCard className="w-3.5 h-3.5 text-[#D4AF37]" />
-          </div>
-          <p className="text-sm font-bold text-[#F1D78A]">{formatPKR(todayRentalPayments)}</p>
-          <span className="text-[10px] text-zinc-500">Cash &amp; bank</span>
-        </div>
-
-        {/* Today's Sales Revenue */}
-        <div className="rounded-xl border border-zinc-800 bg-[#141414] p-3.5 hover:border-[#D4AF37]/40 transition">
-          <div className="flex items-center justify-between text-zinc-400 mb-1">
-            <span className="text-[10px] uppercase font-bold tracking-wider font-cinzel">Today Sales</span>
-            <TrendingUp className="w-3.5 h-3.5 text-[#D4AF37]" />
-          </div>
-          <p className="text-sm font-bold text-white">{formatPKR(todaySalesRevenue)}</p>
-          <span className="text-[10px] text-zinc-500">Direct sales</span>
-        </div>
-
-        {/* Monthly Revenue */}
-        <div className="rounded-xl border border-zinc-800 bg-[#141414] p-3.5 hover:border-[#D4AF37]/40 transition">
-          <div className="flex items-center justify-between text-zinc-400 mb-1">
-            <span className="text-[10px] uppercase font-bold tracking-wider font-cinzel">Month Revenue</span>
-            <DollarSign className="w-3.5 h-3.5 text-[#D4AF37]" />
-          </div>
-          <p className="text-sm font-bold text-amber-300">{formatPKR(monthlyTotalRevenue)}</p>
-          <span className="text-[10px] text-zinc-500">Rental + Sales</span>
-        </div>
-
-        {/* Total Expenses */}
-        <div className="rounded-xl border border-zinc-800 bg-[#141414] p-3.5 hover:border-rose-500/40 transition">
-          <div className="flex items-center justify-between text-zinc-400 mb-1">
-            <span className="text-[10px] uppercase font-bold tracking-wider font-cinzel">Expenses</span>
-            <Receipt className="w-3.5 h-3.5 text-rose-400" />
-          </div>
-          <p className="text-sm font-bold text-rose-300">{formatPKR(totalExpenses)}</p>
-          <span className="text-[10px] text-zinc-500">Rent, dryclean, etc.</span>
-        </div>
-
-        {/* Pending Customer Payments */}
-        <div className="rounded-xl border border-zinc-800 bg-[#141414] p-3.5 hover:border-amber-500/40 transition">
-          <div className="flex items-center justify-between text-zinc-400 mb-1">
-            <span className="text-[10px] uppercase font-bold tracking-wider font-cinzel">Pending Balances</span>
-            <AlertCircle className="w-3.5 h-3.5 text-amber-400" />
-          </div>
-          <p className="text-sm font-bold text-amber-400">{formatPKR(pendingCustomerPayments)}</p>
-          <span className="text-[10px] text-zinc-500">Due at handover</span>
-        </div>
-
-        {/* Overdue Returns */}
-        <div className="rounded-xl border border-zinc-800 bg-[#141414] p-3.5 hover:border-rose-500/40 transition">
-          <div className="flex items-center justify-between text-zinc-400 mb-1">
-            <span className="text-[10px] uppercase font-bold tracking-wider font-cinzel">Overdue Returns</span>
-            <ShieldAlert className="w-3.5 h-3.5 text-rose-400" />
-          </div>
-          <p className={`text-lg font-bold font-cinzel ${overdueReturns > 0 ? 'text-rose-400 animate-pulse' : 'text-zinc-400'}`}>
-            {overdueReturns}
-          </p>
-          <span className="text-[10px] text-zinc-500">Late returns</span>
-        </div>
-
-        {/* Security Deposits Held */}
-        <div className="rounded-xl border border-amber-500/30 bg-[#171717] p-3.5">
-          <div className="flex items-center justify-between text-zinc-400 mb-1">
-            <span className="text-[10px] uppercase font-bold tracking-wider font-cinzel text-amber-300">Deposits Held</span>
-            <ShieldAlert className="w-3.5 h-3.5 text-[#D4AF37]" />
-          </div>
-          <p className="text-sm font-bold text-[#F1D78A]">{formatPKR(securityDepositsHeld)}</p>
-          <span className="text-[9px] text-zinc-400">Escrow (Not Revenue)</span>
-        </div>
-
-        {/* Total Customers */}
-        <div className="rounded-xl border border-zinc-800 bg-[#141414] p-3.5 hover:border-[#D4AF37]/40 transition">
-          <div className="flex items-center justify-between text-zinc-400 mb-1">
-            <span className="text-[10px] uppercase font-bold tracking-wider font-cinzel">Customers</span>
-            <Users className="w-3.5 h-3.5 text-[#D4AF37]" />
-          </div>
-          <p className="text-lg font-bold text-white font-cinzel">{totalCustomersCount}</p>
-          <span className="text-[10px] text-zinc-500">Registered CRM</span>
-        </div>
-
-        {/* Estimated Net Profit */}
-        <div className="rounded-xl border border-emerald-500/40 bg-gradient-to-b from-emerald-950/30 to-[#141414] p-3.5">
-          <div className="flex items-center justify-between text-emerald-400 mb-1">
-            <span className="text-[10px] uppercase font-bold tracking-wider font-cinzel">Est. Net Profit</span>
-            <TrendingUp className="w-3.5 h-3.5" />
-          </div>
-          <p className="text-sm font-bold text-emerald-300">{formatPKR(estimatedNetProfit)}</p>
-          <span className="text-[10px] text-emerald-500/80">Revenue - Expenses</span>
-        </div>
-      </div>
+      <DashboardInsights
+        main={[
+          { label: 'Month Revenue', value: monthlyTotalRevenue, money: true },
+          { label: 'Est. Net Profit', value: estimatedNetProfit, money: true },
+          { label: 'Total Products', value: totalProducts },
+          { label: 'Customers', value: totalCustomersCount },
+        ]}
+        more={[
+          { label: 'Today Sales', value: todaySalesRevenue, money: true },
+          { label: 'Today Rental', value: todayRentalPayments, money: true },
+          { label: 'Today Bookings', value: todayBookings },
+          { label: 'Upcoming', value: upcomingBookings },
+          { label: 'Rented Out', value: currentlyRented },
+          { label: 'Pending Balances', value: pendingCustomerPayments, money: true },
+          { label: 'Overdue Returns', value: overdueReturns },
+          { label: 'Deposits Held', value: securityDepositsHeld, money: true },
+          { label: 'Expenses', value: totalExpenses, money: true },
+          { label: 'Available', value: availableDresses },
+        ]}
+        payments={payments}
+        today={todayStr}
+        available={availableDresses}
+        total={totalProducts}
+        formatPKR={formatPKR}
+      />
 
       {/* Section 1.5: Today's Counter Action Brief & Urgent Follow-Ups */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">

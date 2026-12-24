@@ -211,3 +211,16 @@ html[lang="ur"] :is(button, a, label, p, span, div, h1, h2, h3, h4, th, td, li) 
 html[lang="ur"] .truncate { overflow: visible; white-space: normal; }
 html[lang="ur"] :is(button, a) { height: auto; min-height: 44px; }
 html[lang="ur"] input::placeholder { line-height: 2; }
+
+/* ===== Dashboard tiles ===== */
+:root { --accent: #C5A85C; --tile: linear-gradient(145deg, rgba(48,44,52,.85), rgba(22,22,27,.85)); --ink: #fff; --lift: rgba(0,0,0,.45); }
+html[data-theme="light"] { --accent: #556B2F; --tile: linear-gradient(145deg, #ffffff, #fbeaec); --ink: #5A1227; --lift: rgba(90,18,39,.14); }
+.tile { background: var(--tile); color: var(--ink); border-radius: 22px; padding: 16px; border: 1px solid rgba(255,255,255,.1);
+  box-shadow: 0 10px 24px var(--lift), inset 0 1px 0 rgba(255,255,255,.12); animation: rise .5s var(--spring) backwards;
+  transition: transform .35s var(--spring), box-shadow .35s var(--spring); }
+@media (hover: hover) { .tile:hover { transform: translateY(-5px); box-shadow: 0 18px 34px var(--lift); } }
+.bar { width: 100%; max-width: 38px; border-radius: 10px; background: linear-gradient(to top, var(--accent), color-mix(in srgb, var(--accent) 55%, white));
+  transform-origin: bottom; animation: grow .8s var(--spring) backwards; }
+@keyframes grow { from { transform: scaleY(0); } }
+.gauge { width: 132px; height: 132px; border-radius: 50%; display: grid; place-items: center; }
+.gauge span { width: 102px; height: 102px; border-radius: 50%; background: var(--tile); display: grid; place-items: center; font-size: 24px; font-weight: 700; }
