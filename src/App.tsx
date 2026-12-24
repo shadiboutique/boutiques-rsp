@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { BoutiqueProvider, useBoutique, PermissionCheckKey } from './context/BoutiqueContext';
 import { Sidebar, NavTab } from './components/Sidebar';
 import { Header } from './components/Header';
@@ -9,32 +9,32 @@ import { AuthScreen } from './components/AuthScreen';
 import { CloudMigrationModal } from './components/CloudMigrationModal';
 import { Crown, ShieldAlert, CloudUpload, X } from 'lucide-react';
 
-// Views (loaded only when opened, so the app starts faster)
-const DashboardView = lazy(() => import('./views/DashboardView').then((m) => ({ default: m.DashboardView })));
-const InventoryView = lazy(() => import('./views/InventoryView').then((m) => ({ default: m.InventoryView })));
-const CategoriesView = lazy(() => import('./views/CategoriesView').then((m) => ({ default: m.CategoriesView })));
-const ListOfValuesView = lazy(() => import('./views/ListOfValuesView').then((m) => ({ default: m.ListOfValuesView })));
-const NewBookingView = lazy(() => import('./views/NewBookingView').then((m) => ({ default: m.NewBookingView })));
-const RentalBookingsView = lazy(() => import('./views/RentalBookingsView').then((m) => ({ default: m.RentalBookingsView })));
-const BookingDetailView = lazy(() => import('./views/BookingDetailView').then((m) => ({ default: m.BookingDetailView })));
-const DressHandoverView = lazy(() => import('./views/DressHandoverView').then((m) => ({ default: m.DressHandoverView })));
-const DressReturnsView = lazy(() => import('./views/DressReturnsView').then((m) => ({ default: m.DressReturnsView })));
-const SecurityDepositsView = lazy(() => import('./views/SecurityDepositsView').then((m) => ({ default: m.SecurityDepositsView })));
-const CustomDressOrdersView = lazy(() => import('./views/CustomDressOrdersView').then((m) => ({ default: m.CustomDressOrdersView })));
-const SalesView = lazy(() => import('./views/SalesView').then((m) => ({ default: m.SalesView })));
-const NewSaleView = lazy(() => import('./views/NewSaleView').then((m) => ({ default: m.NewSaleView })));
-const CustomersView = lazy(() => import('./views/CustomersView').then((m) => ({ default: m.CustomersView })));
-const CalendarView = lazy(() => import('./views/CalendarView').then((m) => ({ default: m.CalendarView })));
-const PaymentsView = lazy(() => import('./views/PaymentsView').then((m) => ({ default: m.PaymentsView })));
-const ExpensesView = lazy(() => import('./views/ExpensesView').then((m) => ({ default: m.ExpensesView })));
-const DailyReportsView = lazy(() => import('./views/DailyReportsView').then((m) => ({ default: m.DailyReportsView })));
-const FinancialReportsView = lazy(() => import('./views/FinancialReportsView').then((m) => ({ default: m.FinancialReportsView })));
-const ProductProfitabilityView = lazy(() => import('./views/ProductProfitabilityView').then((m) => ({ default: m.ProductProfitabilityView })));
-const RemindersView = lazy(() => import('./views/RemindersView').then((m) => ({ default: m.RemindersView })));
-const WorkshopAndTrialsView = lazy(() => import('./views/WorkshopAndTrialsView').then((m) => ({ default: m.WorkshopAndTrialsView })));
-const StaffView = lazy(() => import('./views/StaffView').then((m) => ({ default: m.StaffView })));
-const SettingsView = lazy(() => import('./views/SettingsView').then((m) => ({ default: m.SettingsView })));
-const StorefrontView = lazy(() => import('./views/StorefrontView').then((m) => ({ default: m.StorefrontView })));
+// Views
+import { DashboardView } from './views/DashboardView';
+import { InventoryView } from './views/InventoryView';
+import { CategoriesView } from './views/CategoriesView';
+import { ListOfValuesView } from './views/ListOfValuesView';
+import { NewBookingView } from './views/NewBookingView';
+import { RentalBookingsView } from './views/RentalBookingsView';
+import { BookingDetailView } from './views/BookingDetailView';
+import { DressHandoverView } from './views/DressHandoverView';
+import { DressReturnsView } from './views/DressReturnsView';
+import { SecurityDepositsView } from './views/SecurityDepositsView';
+import { CustomDressOrdersView } from './views/CustomDressOrdersView';
+import { SalesView } from './views/SalesView';
+import { NewSaleView } from './views/NewSaleView';
+import { CustomersView } from './views/CustomersView';
+import { CalendarView } from './views/CalendarView';
+import { PaymentsView } from './views/PaymentsView';
+import { ExpensesView } from './views/ExpensesView';
+import { DailyReportsView } from './views/DailyReportsView';
+import { FinancialReportsView } from './views/FinancialReportsView';
+import { ProductProfitabilityView } from './views/ProductProfitabilityView';
+import { RemindersView } from './views/RemindersView';
+import { WorkshopAndTrialsView } from './views/WorkshopAndTrialsView';
+import { StaffView } from './views/StaffView';
+import { SettingsView } from './views/SettingsView';
+import { StorefrontView } from './views/StorefrontView';
 
 const TAB_PERMISSIONS: Partial<Record<NavTab, PermissionCheckKey>> = {
   inventory: 'canManageInventory',
@@ -104,7 +104,6 @@ const MainLayout: React.FC = () => {
   // Public Standalone Showroom Route (no login required)
   if (publicWebsiteMode) {
     return (
-      <Suspense fallback={<div className="py-16 text-center text-xs text-zinc-400">Loading...</div>}>
       <StorefrontView
         shopIdParam={urlParams.shopParam}
         isPublicStandalone={true}
@@ -123,7 +122,6 @@ const MainLayout: React.FC = () => {
               }
         }
       />
-      </Suspense>
     );
   }
 
@@ -154,11 +152,7 @@ const MainLayout: React.FC = () => {
 
   // Preview Online Showroom while signed in
   if (activeTab === 'website_preview') {
-    return (
-      <Suspense fallback={<div className="py-16 text-center text-xs text-zinc-400">Loading...</div>}>
-        <StorefrontView onExitPreview={() => setActiveTab('dashboard')} />
-      </Suspense>
-    );
+    return <StorefrontView onExitPreview={() => setActiveTab('dashboard')} />;
   }
 
   const openBookingsFilter = (filter: 'All' | 'pending_pickup' | 'returnable') => {
@@ -328,12 +322,6 @@ const MainLayout: React.FC = () => {
           }}
         />
 
-        {isLocalOfflineSession && (
-          <div className="mx-3 sm:mx-6 lg:mx-8 mt-3 p-3 rounded-2xl border border-amber-500/50 bg-amber-500/10 text-xs text-amber-200">
-            Local login: data aur pictures sirf isi phone mein save ho rahi hain. Dono phones par dekhne ke liye Cloud Sign In karein.
-          </div>
-        )}
-
         {/* Local-to-Cloud Migration Prompt Banner for Shop Owner */}
         {hasPendingMigration && currentUser.role === 'owner' && (
           <div className="mx-3 sm:mx-6 lg:mx-8 mt-3 p-3.5 rounded-2xl border border-[#C5A85C]/50 bg-[#C5A85C]/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -365,7 +353,7 @@ const MainLayout: React.FC = () => {
         )}
 
         <main className="flex-1 p-3 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full min-w-0">
-          <Suspense fallback={<div className="py-16 text-center text-xs text-zinc-400">Loading...</div>}>{renderActiveView()}</Suspense>
+          {renderActiveView()}
         </main>
       </div>
 
