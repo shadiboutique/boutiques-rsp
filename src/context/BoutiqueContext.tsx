@@ -89,7 +89,6 @@ import {
   deleteDoc,
   runTransaction,
 } from 'firebase/firestore';
-import { uploadDataUrlToCloudStorage, isDataImageUrl } from '../lib/storageUtils';
 import { sanitizeForFirestore, scanLocalStorageData, runLocalToCloudMigration, MigrationProgress } from '../lib/migrationService';
 import { bootstrapOwnerBackend, relayWebsiteWebhook, verifyMasterLockBackend } from '../lib/adminApi';
 
@@ -984,51 +983,6 @@ export const BoutiqueProvider: React.FC<{ children: ReactNode }> = ({ children }
     },
     [firebaseUser, localAuthMode, accountStatus, shopId, markSyncActivity, enqueuePaused]
   );
-
-  // Pictures that were saved inside a record (not on Cloudinary) get uploaded automatically
-  const healedImagesRef = useRef<Set<string>>(new Set());
-  const healingRef = useRef(false);
-  useEffect(() => {
-    if (!isCloudActive || !cloudSyncEnabled || currentUser.role !== 'owner' || !navigator.onLine) return;
-    if (healingRef.current) return;
-
-    const pending = [...products.flatMap((p) => p.images || []), ...customOrders.flatMap((o) => o.referenceImages || [])]
-      .filter((u) => isDataImageUrl(u) && !healedImagesRef.current.has(u));
-    if (pending.length === 0) return;
-
-    healingRef.current = true;
-    void (async () => {
-      const done = new Map<string, string>();
-      for (const dataUrl of new Set(pending)) {
-        healedImagesRef.current.add(dataUrl); // try once per app session
-        try {
-          done.set(dataUrl, await uploadDataUrlToCloudStorage(shopId, 'products', dataUrl));
-        } catch (err) {
-          console.warn('Picture upload failed, will retry next time:', err);
-        }
-      }
-      healingRef.current = false;
-      if (done.size === 0) return;
-      const swap = (list: string[]) => list.map((u) => done.get(u) || u);
-      setProducts((prev) =>
-        prev.map((p) => {
-          if (!p.images?.some((u) => done.has(u))) return p;
-          const next = { ...p, images: swap(p.images), updatedAt: new Date().toISOString() };
-          void syncDoc('products', p.id, next as unknown as Record<string, unknown>);
-          return next;
-        })
-      );
-      setCustomOrders((prev) =>
-        prev.map((o) => {
-          if (!o.referenceImages?.some((u) => done.has(u))) return o;
-          const next = { ...o, referenceImages: swap(o.referenceImages) };
-          void syncDoc('custom_orders', o.id, next as unknown as Record<string, unknown>);
-          return next;
-        })
-      );
-    })();
-  }, [isCloudActive, cloudSyncEnabled, shopId, products, customOrders, syncDoc, currentUser.role]);
-
 
   const syncBatch = useCallback(
     async (entries: { colName: string; docId: string; data: Record<string, unknown>; merge?: boolean }[]) => {

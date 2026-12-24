@@ -273,21 +273,24 @@ export const InventoryView: React.FC<InventoryViewProps> = ({ onSellClick }) => 
       const uploaded: string[] = [];
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
-        if (isCloudSession) {
-          if (!navigator.onLine) throw new Error('Internet band hai. Image upload nahi hui.');
-          uploaded.push(await uploadImageFileToCloudStorage(shopId, 'products', file));
-          continue;
+        if (isCloudSession && navigator.onLine) {
+          try {
+            const url = await uploadImageFileToCloudStorage(shopId, 'products', file);
+            uploaded.push(url);
+            continue;
+          } catch {
+            // Fall back cleanly to compressed data URL if Storage bucket is offline or not provisioned yet
+          }
         }
-        uploaded.push(await compressImageFile(file));
+        const dataUrl = await compressImageFile(file);
+        uploaded.push(dataUrl);
       }
       setFormData((prev) => ({
         ...prev,
         images: [...uploaded, ...prev.images],
       }));
-    } catch (err) {
-      const reason = err instanceof Error ? err.message : 'Unknown error';
-      setImageUploadError(`Image upload fail: ${reason}`);
-      alert(`Image upload fail: ${reason}`);
+    } catch {
+      setImageUploadError('Failed to process selected image(s). Please try another photo.');
     } finally {
       setIsUploadingImages(false);
       e.target.value = '';
