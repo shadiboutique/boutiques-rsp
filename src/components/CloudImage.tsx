@@ -10,6 +10,12 @@ interface CloudImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {
 export const FALLBACK_BRIDAL_IMAGE =
   'https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?auto=format&fit=crop&w=400&q=80';
 
+// Ask Cloudinary for a smaller, modern-format copy (much faster on mobile data)
+const optimizeSrc = (url: string) =>
+  url.startsWith('https://res.cloudinary.com/')
+    ? url.replace(/\/image\/upload\/(v\d+\/)/, '/image/upload/f_auto,q_auto,c_limit,w_1000/$1')
+    : url;
+
 export const CloudImage: React.FC<CloudImageProps> = ({
   src,
   alt,
@@ -40,7 +46,8 @@ export const CloudImage: React.FC<CloudImageProps> = ({
     <div className={`relative overflow-hidden bg-[#121318] ${className}`}>
       {!loaded && <div className="absolute inset-0 animate-pulse bg-zinc-800/60" />}
       <img
-        src={src}
+        src={optimizeSrc(src)}
+        decoding="async"
         alt={alt}
         loading="lazy"
         onLoad={() => setLoaded(true)}

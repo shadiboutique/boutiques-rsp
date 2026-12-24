@@ -198,7 +198,9 @@ export const CustomDressOrdersView: React.FC = () => {
         try {
           const url = await uploadImageFileToCloudStorage(shopId, 'custom_orders', files[i]);
           uploaded.push(url);
-        } catch {
+        } catch (err) {
+          const reason = err instanceof Error ? err.message : 'Unknown error';
+          setOrderFormError(`Picture cloud par upload nahi hui (${reason}). Abhi sirf is phone mein save hai.`);
           const compressed = await compressImageFile(files[i]);
           uploaded.push(compressed);
         }
