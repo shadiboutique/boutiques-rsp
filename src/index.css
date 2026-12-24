@@ -301,3 +301,29 @@ html[data-theme] .neo-auth.neo-auth .grid-cols-3 > button[class*="bg-[#"], html[
 html[data-theme] .neo-auth svg[class*="text-[#"] { color: #4b57a8 !important; }
 main .flex-col > *, main .truncate { max-width: 100%; }
 main .truncate { min-width: 0; }
+
+/* ===== Login portal: readable on pale background in both themes ===== */
+html[data-theme] .neo-auth :is([class*="text-[#"], .text-gold-gradient) { color: #4b57a8 !important; -webkit-text-fill-color: #4b57a8 !important; background-image: none !important; }
+html[data-theme] .neo-auth [class*="bg-zinc-900"] { background: #dfe3f1 !important; }
+html[data-theme] .neo-auth button:not([type="submit"]):is([class*="bg-"]) { background: #e4e7f3 !important; color: #232842 !important; }
+html[data-theme] .neo-auth .grid-cols-3 > button[class*="bg-[#"], html[data-theme] .neo-auth .grid-cols-3 > button[class*="bg-amber"] { background: #4b57a8 !important; color: #fff !important; }
+html[data-theme] .neo-auth .grid-cols-3 > button[class*="bg-"] * { color: inherit !important; -webkit-text-fill-color: currentColor !important; }
+html[data-theme] .neo-auth a[href*="wa.me"], html[data-theme] .neo-auth a[href*="wa.me"] * { color: #0b6b45 !important; }
+
+/* White labels on burgundy buttons only */
+html:not([data-theme="light"]) main [class*="bg-[#"][style], html:not([data-theme="light"]) button[class*="bg-amber-"]:not([class*="/"]) * { color: #fff !important; }
+
+/* ===== Responsive: nothing may push past its parent ===== */
+html, body { max-width: 100%; overflow-x: clip; }
+.grid > *, .flex > * { min-width: 0; }
+input, select, textarea { min-width: 0; max-width: 100%; box-sizing: border-box; }
+input[type="date"], input[type="datetime-local"], input[type="time"], input[type="month"] { width: 100%; min-height: 42px; -webkit-appearance: none; appearance: none; }
+html[data-theme="dark"] input[type="date"] { color-scheme: dark; }
+.fixed.inset-0 > div { max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; }
+p, h1, h2, h3, h4, td, label { overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .grid.grid-cols-2:has(input, select) { grid-template-columns: minmax(0, 1fr); }
+  h1 { font-size: clamp(1.25rem, 6.5vw, 1.9rem) !important; }
+}
+html[data-theme] .neo-auth .grid.grid-cols-3 > button { background: transparent !important; color: #3a4060 !important; -webkit-text-fill-color: #3a4060 !important; }
+html[data-theme] .neo-auth .grid.grid-cols-3 > button.shadow-sm { background: #4b57a8 !important; color: #fff !important; -webkit-text-fill-color: #fff !important; }
