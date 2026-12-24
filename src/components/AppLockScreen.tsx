@@ -84,7 +84,7 @@ export const AppLockScreen: React.FC = () => {
         {/* Password Form */}
         <form onSubmit={handleUnlock} className="space-y-4">
           {errorMsg && (
-            <div role="alert" className="shake p-3 rounded-xl border border-rose-500/40 bg-rose-500/10 text-rose-300 text-xs flex items-center gap-2">
+            <div className="p-3 rounded-xl border border-rose-500/40 bg-rose-500/10 text-rose-300 text-xs flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
               <span>{errorMsg}</span>
             </div>
@@ -95,15 +95,11 @@ export const AppLockScreen: React.FC = () => {
               {language === 'ur' ? 'ایپ کھولنے کے لیے پاس ورڈ درج کریں' : 'Enter App Access Password'}
             </label>
             <div className="pin">
-              {Array.from({ length: Math.max(4, passwordInput.length) }, (_, n) => {
-                const filled = n < passwordInput.length;
-                const cursor = n === Math.min(passwordInput.length, Math.max(4, passwordInput.length) - 1);
-                return (
-                  <span key={n} className={`${filled ? 'on' : ''} ${cursor ? 'cur' : ''}`}>
-                    {filled && <em>{showPassword ? passwordInput[n] : '●'}</em>}
-                  </span>
-                );
-              })}
+              {Array.from({ length: Math.max(6, passwordInput.length) }, (_, n) => (
+                <span key={n} className={n < passwordInput.length ? 'on' : ''}>
+                  {n < passwordInput.length ? (showPassword ? passwordInput[n] : '●') : ''}
+                </span>
+              ))}
               <input
                 type="password"
                 required
