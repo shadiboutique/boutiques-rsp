@@ -189,21 +189,115 @@ main { animation: fadeUp .35s ease-out; }
   button { min-height: 36px; max-width: 100%; }
 }
 
-/* ===== Light theme ===== */
-html[data-theme="light"] {
-  --color-white: #1f1418;
-  --color-zinc-100: #27232a; --color-zinc-200: #332e36; --color-zinc-300: #46404a;
-  --color-zinc-400: #625b66; --color-zinc-500: #7a737e; --color-zinc-600: #a49da8;
-  --color-zinc-700: #d8d1d4; --color-zinc-800: #e8e1e1; --color-zinc-900: #f5f0ee; --color-zinc-950: #fbf7f5;
-  color-scheme: light;
-}
-html[data-theme="light"] body {
-  background: radial-gradient(900px 500px at 0% 0%, rgba(232,180,188,.45), transparent 60%),
-              radial-gradient(800px 600px at 100% 100%, rgba(223,202,149,.45), transparent 60%), #FBF7F5;
-  background-attachment: fixed; color: #2a1c21;
-}
-html[data-theme="light"] :is([class~="bg-[#17181D]"],[class~="bg-[#16171B]"],[class~="bg-[#141414]"],[class~="bg-[#141518]"],[class~="bg-[#121316]"],[class~="bg-[#17181C]"],[class~="bg-[#111216]"],[class~="bg-[#1A1A1A]"],[class~="bg-[#171717]"],[class~="bg-[#18191D]"],[class~="bg-[#161616]"],[class~="bg-[#121318]"],[class~="bg-[#0A0A0C]"],[class*="bg-[#0"],[class*=" bg-[#1"],[class^="bg-[#1"]) {
-  background-color: rgba(255,255,255,.75) !important;
-}
-html[data-theme="light"] :is([class~="text-[#DFCA95]"],[class~="text-[#F1D78A]"],[class~="text-[#C5A85C]"],[class~="text-[#D4AF37]"],[class~="text-[#EDE8DF]"]) { color: #7a5a14; }
-html[data-theme="light"] :is([class*="bg-emerald-6"],[class*="bg-red-6"],[class*="bg-rose-6"],[class~="bg-[#3B0F1E]"]) { --color-white: #fff; }
+/* ===== iOS-style glass + motion (both themes) ===== */
+:root { --spring: cubic-bezier(.32,.72,0,1); }
+button { border-radius: 14px;   box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 4px 14px rgba(0,0,0,.12); -webkit-tap-highlight-color: transparent;
+  transition: transform .35s var(--spring), background-color .3s, color .3s, opacity .3s, box-shadow .35s var(--spring) !important; }
+@media (hover: hover) { button:hover:not(:disabled) { transform: translateY(-1px); } }
+button:active:not(:disabled) { transform: scale(.95); transition-duration: .1s !important; }
+main > * { animation: rise .45s var(--spring) backwards; }
+.fixed.inset-0 { animation: fade .25s ease-out; }
+.fixed.inset-0 > div { animation: rise .4s var(--spring); }
+@keyframes rise { from { opacity: 0; translate: 0 12px; } to { opacity: 1; translate: 0 0; } }
+@keyframes fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* Smooth text; no blur on repeated cards (causes scroll lag) */
+body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+[class*="bg-[#1"] { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
+/* Urdu Nastaliq needs tall lines or its lower strokes get cut */
+html[lang="ur"] :is(button, a, label, p, span, div, h1, h2, h3, h4, th, td, li) { line-height: 2.2 !important; letter-spacing: 0 !important; }
+html[lang="ur"] .truncate { overflow: visible; white-space: normal; }
+html[lang="ur"] :is(button, a) { height: auto; min-height: 44px; }
+html[lang="ur"] input::placeholder { line-height: 2; }
+
+/* ===== Dashboard tiles ===== */
+:root { --accent: #C5A85C; --tile: linear-gradient(145deg, rgba(48,44,52,.85), rgba(22,22,27,.85)); --ink: #fff; --lift: rgba(0,0,0,.45); }
+html[data-theme="light"] { --accent: #84213B; --tile: linear-gradient(145deg, #ffffff, #fbeaec); --ink: #5A1227; --lift: rgba(90,18,39,.14); }
+.tile { background: var(--tile); color: var(--ink); border-radius: 22px; padding: 16px; border: 1px solid rgba(255,255,255,.1);
+  box-shadow: 0 10px 24px var(--lift), inset 0 1px 0 rgba(255,255,255,.12); animation: rise .5s var(--spring) backwards;
+  transition: transform .35s var(--spring), box-shadow .35s var(--spring); }
+@media (hover: hover) { .tile:hover { transform: translateY(-5px); box-shadow: 0 18px 34px var(--lift); } }
+.bar { width: 100%; max-width: 38px; border-radius: 10px; background: linear-gradient(to top, var(--accent), color-mix(in srgb, var(--accent) 55%, white));
+  transform-origin: bottom; animation: grow .8s var(--spring) backwards; }
+@keyframes grow { from { transform: scaleY(0); } }
+.gauge { width: 132px; height: 132px; border-radius: 50%; display: grid; place-items: center; }
+.gauge span { width: 102px; height: 102px; border-radius: 50%; background: var(--tile); display: grid; place-items: center; font-size: 24px; font-weight: 700; }
+
+/* ===== 3D lock screen ===== */
+.neo-page { --bg: #17131a; --hi: rgba(255,255,255,.06); --lo: rgba(0,0,0,.55); --a: #C5A85C; --on: #111; --txt: #f4eef0; background: var(--bg); color: var(--txt); }
+html[data-theme="light"] .neo-page { --bg: #f8e6e8; --hi: #ffffff; --lo: rgba(132,33,59,.22); --a: #84213B; --on: #fff; --txt: #3a0d1b; }
+.neo-shell { display: grid; width: min(100%, 860px); gap: 20px; padding: 20px; border-radius: 32px; background: var(--bg); box-shadow: 18px 18px 40px var(--lo), -12px -12px 32px var(--hi); animation: rise .6s var(--spring); }
+@media (min-width: 768px) { .neo-shell { grid-template-columns: 1fr 1.15fr; } }
+.neo-art { display: none; flex-direction: column; align-items: center; justify-content: center; gap: 28px; border-radius: 24px; box-shadow: inset 6px 6px 14px var(--lo), inset -6px -6px 14px var(--hi); }
+@media (min-width: 768px) { .neo-art { display: flex; } }
+.neo-art p { font-size: 11px; letter-spacing: .25em; text-transform: uppercase; opacity: .6; }
+.lock { display: flex; flex-direction: column; align-items: center; animation: float 4s ease-in-out infinite; }
+.lock i { width: 76px; height: 68px; border: 16px solid var(--a); border-bottom: 0; border-radius: 40px 40px 0 0; margin-bottom: -6px; }
+.lock b { width: 132px; height: 112px; border-radius: 28px; display: grid; place-items: center; background: linear-gradient(145deg, color-mix(in srgb, var(--a) 70%, white), var(--a)); box-shadow: 14px 18px 30px var(--lo), inset 4px 4px 8px rgba(255,255,255,.35), inset -6px -6px 12px rgba(0,0,0,.25); }
+.lock em { width: 22px; height: 38px; border-radius: 12px; background: var(--bg); }
+.lock.busy { animation: float .6s ease-in-out infinite; }
+@keyframes float { 50% { translate: 0 -10px; } }
+.pin { position: relative; display: flex; flex-wrap: wrap; gap: 8px; }
+.pin span { flex: 1 1 36px; height: 48px; display: grid; place-items: center; border-radius: 14px; font-weight: 700; box-shadow: inset 4px 4px 9px var(--lo), inset -4px -4px 9px var(--hi); transition: transform .3s var(--spring); }
+.pin span.on { transform: scale(1.06); color: var(--a); }
+.pin input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: text; }
+
+.neo-btn { width: 100%; padding: 14px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 16px; font-weight: 800; background: var(--a); color: var(--on); box-shadow: 8px 8px 18px var(--lo), -6px -6px 14px var(--hi); }
+.neo-btn:disabled { opacity: .6; }
+html[data-theme="light"] .text-gold-gradient { background-image: none !important; color: #5A1227 !important; -webkit-text-fill-color: #5A1227 !important; }
+
+/* ===== Burgundy dashboard tiles ===== */
+html:not([data-theme="light"]) { --accent: #e99aaa; --tile: linear-gradient(145deg, rgba(92,24,44,.85), rgba(42,8,20,.88)); --ink: #fdf0f2; }
+
+/* ===== Welcome Back: pale blue, separate from the dashboard theme ===== */
+.neo-page, html[data-theme] .neo-page { --bg: #eceff8; --hi: #ffffff; --lo: rgba(110,122,165,.32); --a: #4b57a8; --on: #fff; --txt: #232842; background: var(--bg); color: var(--txt); }
+.neo-page, html .neo-auth {
+  --color-white: #232842; --color-zinc-100: #232842; --color-zinc-200: #2f3552; --color-zinc-300: #414766; --color-zinc-400: #5b6180; --color-zinc-500: #767c99; --color-zinc-700: #c5cadd; --color-zinc-800: #dadeec;
+  --color-amber-200: #3a4488; --color-amber-300: #4b57a8; --color-amber-400: #4b57a8; --color-amber-500: #4b57a8; }
+html[data-theme] .neo-page :is([class*="text-[#"], .text-gold-gradient), html .neo-auth :is([class*="text-[#"], .text-gold-gradient) { color: #4b57a8 !important; -webkit-text-fill-color: #4b57a8 !important; background-image: none !important; }
+html .neo-auth { background: #eceff8 !important; color: #232842 !important; }
+html .neo-auth > .pointer-events-none { display: none; }
+html .neo-auth [class*="bg-[#"]:not(button) { background: #eceff8 !important; }
+html .neo-auth [class*="rounded-3xl"], html .neo-auth [class*="rounded-2xl"] { box-shadow: 14px 14px 32px rgba(110,122,165,.3), -10px -10px 26px #fff !important; animation: rise .6s var(--spring); }
+html .neo-auth input { background: #eceff8 !important; color: #232842 !important; border: 0 !important; box-shadow: inset 4px 4px 9px rgba(110,122,165,.3), inset -4px -4px 9px #fff; }
+html .neo-auth input:focus { outline: 2px solid #4b57a8; }
+html .neo-auth button[type="submit"] { background: #4b57a8 !important; color: #fff !important; -webkit-text-fill-color: #fff; }
+html .neo-auth button[type="submit"] * { color: #fff !important; -webkit-text-fill-color: #fff !important; }
+.shake { animation: shake .4s; }
+@keyframes shake { 25% { translate: -8px 0; } 75% { translate: 8px 0; } }
+html[data-theme] .neo-btn { background: var(--a) !important; color: var(--on) !important; }
+
+/* PIN boxes: no outer frame, caret inside the active box */
+html .pin input, html .pin input:focus { outline: 0 !important; box-shadow: none !important; border: 0 !important; }
+.pin span { grid-auto-flow: column; justify-content: center; align-items: center; column-gap: 4px; transition: transform .3s var(--spring), box-shadow .3s var(--spring); }
+.pin em { font-style: normal; animation: pop .25s var(--spring); }
+.pin:focus-within span.cur { transform: translateY(-2px) scale(1.05); }
+.pin:focus-within span.cur::after { content: ""; width: 2px; height: 22px; border-radius: 2px; background: var(--a); animation: blink 1.1s ease-in-out infinite; }
+@keyframes pop { from { opacity: 0; scale: .4; } }
+@keyframes blink { 50% { opacity: 0; } }
+
+/* ===== Responsive fit: no overlap or sideways scroll ===== */
+html, body { max-width: 100%; overflow-x: clip; }
+:where(.grid, .flex) > * { min-width: 0; }
+input, select, textarea { max-width: 100%; }
+input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]) { -webkit-appearance: none; appearance: none; display: block; width: 100%; min-width: 0; min-height: 44px; }
+@media (max-width: 520px) { .grid:has(> * input[type="date"]) { grid-template-columns: minmax(0, 1fr) !important; } }
+.fixed.inset-0 > div:not([class*="absolute"]) { max-height: calc(100dvh - 24px); max-width: calc(100vw - 16px); overflow-y: auto; }
+
+/* ===== Login portal contrast: white on burgundy, wine on pale ===== */
+html[data-theme] .neo-auth .text-gold-gradient { color: #84213B !important; -webkit-text-fill-color: #84213B !important; }
+html[data-theme] .neo-auth button:not([type="submit"])[class*="bg-"] { background: #6d1a30 !important; color: #fff !important; -webkit-text-fill-color: #fff !important; }
+html[data-theme] .neo-auth button:not([type="submit"])[class*="bg-"] * { color: #fff !important; -webkit-text-fill-color: #fff !important; }
+html[data-theme] .neo-auth :has(> button + button + button) { background: #3a1420 !important; }
+html[data-theme] .neo-auth :has(> button + button + button) > button { color: #fff !important; -webkit-text-fill-color: #fff !important; }
+html[data-theme] .neo-auth :has(> button + button + button) > button[class*="bg-[#"], html[data-theme] .neo-auth :has(> button + button + button) > button[class*="bg-gradient"] { background: #a93654 !important; }
+html[data-theme] .neo-auth a[class*="emerald"], html[data-theme] .neo-auth a[class*="emerald"] * { color: #0b5d3b !important; -webkit-text-fill-color: #0b5d3b !important; }
+html[data-theme] .neo-auth a[class*="emerald"] { background: #d5efe3 !important; }
+html[data-theme] .neo-auth input::placeholder { color: #5b6180; opacity: 1; }
+html[data-theme] .neo-auth.neo-auth { background: #eceff8 !important; }
+html[data-theme] .neo-auth.neo-auth .grid-cols-3 > button[class*="bg-[#"], html[data-theme] .neo-auth.neo-auth .grid-cols-3 > button[class*="bg-gradient"] { background: #c9546f !important; }
+html[data-theme] .neo-auth svg[class*="text-[#"] { color: #4b57a8 !important; }
+main .flex-col > *, main .truncate { max-width: 100%; }
+main .truncate { min-width: 0; }
