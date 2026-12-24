@@ -84,7 +84,7 @@ export const AppLockScreen: React.FC = () => {
         {/* Password Form */}
         <form onSubmit={handleUnlock} className="space-y-4">
           {errorMsg && (
-            <div className="p-3 rounded-xl border border-rose-500/40 bg-rose-500/10 text-rose-300 text-xs flex items-center gap-2">
+            <div role="alert" className="shake p-3 rounded-xl border border-rose-500/40 bg-rose-500/10 text-rose-300 text-xs flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
               <span>{errorMsg}</span>
             </div>
