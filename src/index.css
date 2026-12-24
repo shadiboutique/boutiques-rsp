@@ -191,8 +191,7 @@ main { animation: fadeUp .35s ease-out; }
 
 /* ===== iOS-style glass + motion (both themes) ===== */
 :root { --spring: cubic-bezier(.32,.72,0,1); }
-button { border-radius: 14px; -webkit-backdrop-filter: blur(16px) saturate(180%); backdrop-filter: blur(16px) saturate(180%);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 4px 14px rgba(0,0,0,.12); -webkit-tap-highlight-color: transparent;
+button { border-radius: 14px;   box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 4px 14px rgba(0,0,0,.12); -webkit-tap-highlight-color: transparent;
   transition: transform .35s var(--spring), background-color .3s, color .3s, opacity .3s, box-shadow .35s var(--spring) !important; }
 @media (hover: hover) { button:hover:not(:disabled) { transform: translateY(-1px); } }
 button:active:not(:disabled) { transform: scale(.95); transition-duration: .1s !important; }
@@ -202,3 +201,13 @@ main > * { animation: rise .45s var(--spring) backwards; }
 @keyframes rise { from { opacity: 0; translate: 0 12px; } to { opacity: 1; translate: 0 0; } }
 @keyframes fade { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* Smooth text; no blur on repeated cards (causes scroll lag) */
+body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+[class*="bg-[#1"] { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
+/* Urdu Nastaliq needs tall lines or its lower strokes get cut */
+html[lang="ur"] :is(button, a, label, p, span, div, h1, h2, h3, h4, th, td, li) { line-height: 2.2 !important; letter-spacing: 0 !important; }
+html[lang="ur"] .truncate { overflow: visible; white-space: normal; }
+html[lang="ur"] :is(button, a) { height: auto; min-height: 44px; }
+html[lang="ur"] input::placeholder { line-height: 2; }
