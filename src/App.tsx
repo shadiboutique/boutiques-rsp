@@ -1,3 +1,4 @@
+import { SyncAlert } from './components/SyncAlert';
 import React, { useState, useMemo, useEffect } from 'react';
 import { BoutiqueProvider, useBoutique, PermissionCheckKey } from './context/BoutiqueContext';
 import { Sidebar, NavTab } from './components/Sidebar';
@@ -373,6 +374,7 @@ export default function App() {
   return (
     <BoutiqueProvider>
       <AutoUrdu />
+      <SyncAlert />
       <MainLayout />
     </BoutiqueProvider>
   );

@@ -1,3 +1,4 @@
+import { syncAlert } from '../lib/syncAlert';
 import React, {
   createContext,
   useContext,
@@ -923,8 +924,12 @@ export const BoutiqueProvider: React.FC<{ children: ReactNode }> = ({ children }
   // Cloud Firestore write helpers (instant local persistent cache commit + async server ACK)
   const syncDoc = useCallback(
     async (colName: string, docId: string, data: Record<string, unknown>) => {
-      if (!auth.currentUser || !firebaseUser || localAuthMode || accountStatus !== 'active' || !shopId) return;
+      if (!auth.currentUser || !firebaseUser || localAuthMode || accountStatus !== 'active' || !shopId) {
+        syncAlert('Yeh device cloud se login nahi (Cloud Sign In karein). Data sirf is device par save hua.');
+        return;
+      }
       if (!cloudSyncEnabledRef.current) {
+        syncAlert('Is device par Cloud Sync OFF hai. Settings mein ON karein.');
         enqueuePaused({ kind: 'upsert', colName, docId, data, merge: true });
         return;
       }
@@ -945,6 +950,7 @@ export const BoutiqueProvider: React.FC<{ children: ReactNode }> = ({ children }
           return;
         }
         setSyncStatus('error');
+        syncAlert(`${colName}: ${err instanceof Error ? err.message : String(err)}`);
         handleFirestoreError(err, OperationType.WRITE, `shops/${shopId}/${colName}/${docId}`);
       } finally {
         pendingCloudWritesRef.current = Math.max(0, pendingCloudWritesRef.current - 1);
@@ -1284,6 +1290,7 @@ export const BoutiqueProvider: React.FC<{ children: ReactNode }> = ({ children }
         },
         (err) => {
           console.warn(`Snapshot listener warning on ${colName}:`, err);
+          syncAlert(`${colName} parh nahi saka: ${err.message}`);
         }
       );
       unsubs.push(unsub);
