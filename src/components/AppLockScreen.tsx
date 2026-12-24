@@ -95,11 +95,15 @@ export const AppLockScreen: React.FC = () => {
               {language === 'ur' ? 'ایپ کھولنے کے لیے پاس ورڈ درج کریں' : 'Enter App Access Password'}
             </label>
             <div className="pin">
-              {Array.from({ length: Math.max(6, passwordInput.length) }, (_, n) => (
-                <span key={n} className={n < passwordInput.length ? 'on' : ''}>
-                  {n < passwordInput.length ? (showPassword ? passwordInput[n] : '●') : ''}
-                </span>
-              ))}
+              {Array.from({ length: Math.max(4, passwordInput.length) }, (_, n) => {
+                const filled = n < passwordInput.length;
+                const cursor = n === Math.min(passwordInput.length, Math.max(4, passwordInput.length) - 1);
+                return (
+                  <span key={n} className={`${filled ? 'on' : ''} ${cursor ? 'cur' : ''}`}>
+                    {filled && <em>{showPassword ? passwordInput[n] : '●'}</em>}
+                  </span>
+                );
+              })}
               <input
                 type="password"
                 required
