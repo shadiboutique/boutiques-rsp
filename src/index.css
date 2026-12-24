@@ -277,3 +277,27 @@ html .pin input, html .pin input:focus { outline: 0 !important; box-shadow: none
 .pin:focus-within span.cur::after { content: ""; width: 2px; height: 22px; border-radius: 2px; background: var(--a); animation: blink 1.1s ease-in-out infinite; }
 @keyframes pop { from { opacity: 0; scale: .4; } }
 @keyframes blink { 50% { opacity: 0; } }
+
+/* ===== Responsive fit: no overlap or sideways scroll ===== */
+html, body { max-width: 100%; overflow-x: clip; }
+:where(.grid, .flex) > * { min-width: 0; }
+input, select, textarea { max-width: 100%; }
+input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]) { -webkit-appearance: none; appearance: none; display: block; width: 100%; min-width: 0; min-height: 44px; }
+@media (max-width: 520px) { .grid:has(> * input[type="date"]) { grid-template-columns: minmax(0, 1fr) !important; } }
+.fixed.inset-0 > div:not([class*="absolute"]) { max-height: calc(100dvh - 24px); max-width: calc(100vw - 16px); overflow-y: auto; }
+
+/* ===== Login portal contrast: white on burgundy, wine on pale ===== */
+html[data-theme] .neo-auth .text-gold-gradient { color: #84213B !important; -webkit-text-fill-color: #84213B !important; }
+html[data-theme] .neo-auth button:not([type="submit"])[class*="bg-"] { background: #6d1a30 !important; color: #fff !important; -webkit-text-fill-color: #fff !important; }
+html[data-theme] .neo-auth button:not([type="submit"])[class*="bg-"] * { color: #fff !important; -webkit-text-fill-color: #fff !important; }
+html[data-theme] .neo-auth :has(> button + button + button) { background: #3a1420 !important; }
+html[data-theme] .neo-auth :has(> button + button + button) > button { color: #fff !important; -webkit-text-fill-color: #fff !important; }
+html[data-theme] .neo-auth :has(> button + button + button) > button[class*="bg-[#"], html[data-theme] .neo-auth :has(> button + button + button) > button[class*="bg-gradient"] { background: #a93654 !important; }
+html[data-theme] .neo-auth a[class*="emerald"], html[data-theme] .neo-auth a[class*="emerald"] * { color: #0b5d3b !important; -webkit-text-fill-color: #0b5d3b !important; }
+html[data-theme] .neo-auth a[class*="emerald"] { background: #d5efe3 !important; }
+html[data-theme] .neo-auth input::placeholder { color: #5b6180; opacity: 1; }
+html[data-theme] .neo-auth.neo-auth { background: #eceff8 !important; }
+html[data-theme] .neo-auth.neo-auth .grid-cols-3 > button[class*="bg-[#"], html[data-theme] .neo-auth.neo-auth .grid-cols-3 > button[class*="bg-gradient"] { background: #c9546f !important; }
+html[data-theme] .neo-auth svg[class*="text-[#"] { color: #4b57a8 !important; }
+main .flex-col > *, main .truncate { max-width: 100%; }
+main .truncate { min-width: 0; }
