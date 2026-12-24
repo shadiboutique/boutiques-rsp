@@ -494,9 +494,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       if (isCloudSession && navigator.onLine) {
         try {
           url = await uploadImageFileToCloudStorage(shopId, 'branding', file);
-        } catch (err) {
-          const reason = err instanceof Error ? err.message : 'Unknown error';
-          setLogoErrorMsg(`Logo cloud par upload nahi hua (${reason}).`);
+        } catch {
           url = '';
         }
       }
