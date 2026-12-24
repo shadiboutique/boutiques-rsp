@@ -195,7 +195,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenWebsite }) => {
   // Deactivated / Unauthorized screen when signed in to Firebase Auth without active shop access
   if (firebaseUser && (accountStatus === 'deactivated' || accountStatus === 'no_shop')) {
     return (
-      <div className="min-h-screen bg-[#070709] text-white flex items-center justify-center p-4">
+      <div className="neo-auth min-h-screen bg-[#070709] text-white flex items-center justify-center p-4">
         <div className="w-full max-w-md rounded-3xl border border-rose-500/40 bg-[#101115] p-6 sm:p-8 shadow-2xl space-y-5 text-center">
           <div className="w-16 h-16 rounded-full border border-rose-500/40 bg-rose-500/10 mx-auto flex items-center justify-center">
             <ShieldCheck className="w-8 h-8 text-rose-400" />
@@ -257,7 +257,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenWebsite }) => {
   const displayError = localError || authError;
 
   return (
-    <div className="min-h-screen bg-[#070709] text-[#EDE8DF] flex items-center justify-center p-4 relative overflow-x-hidden">
+    <div className="neo-auth min-h-screen bg-[#070709] text-[#EDE8DF] flex items-center justify-center p-4 relative overflow-x-hidden">
       <div className="fixed inset-0 pointer-events-none opacity-80">
         <CoutureAtelierCanvas
           variant="auth"
