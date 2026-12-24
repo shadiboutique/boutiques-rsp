@@ -935,6 +935,10 @@ export const BoutiqueProvider: React.FC<{ children: ReactNode }> = ({ children }
       }
       pendingCloudWritesRef.current += 1;
       markSyncActivity(false);
+      const slow = window.setTimeout(() => {
+        syncAlert(`${colName}: Firebase server ne 10 seconds mein tasdeeq nahi ki. Internet aur Firestore Usage check karein.`);
+      }, 10000);
+      void (async () => {
       try {
         const cleaned = sanitizeForFirestore(data) as Record<string, unknown>;
         if (colName === 'settings') {
@@ -953,11 +957,13 @@ export const BoutiqueProvider: React.FC<{ children: ReactNode }> = ({ children }
         syncAlert(`${colName}: ${err instanceof Error ? err.message : String(err)}`);
         handleFirestoreError(err, OperationType.WRITE, `shops/${shopId}/${colName}/${docId}`);
       } finally {
+        window.clearTimeout(slow);
         pendingCloudWritesRef.current = Math.max(0, pendingCloudWritesRef.current - 1);
         if (auth.currentUser) {
           markSyncActivity(true);
         }
       }
+      })();
     },
     [firebaseUser, localAuthMode, accountStatus, shopId, markSyncActivity, settings.businessName, enqueuePaused]
   );
