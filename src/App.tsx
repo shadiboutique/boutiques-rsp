@@ -3,6 +3,7 @@ import { BoutiqueProvider, useBoutique, PermissionCheckKey } from './context/Bou
 import { Sidebar, NavTab } from './components/Sidebar';
 import { Header } from './components/Header';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { AutoUrdu } from './components/AutoUrdu';
 import { AppLockScreen } from './components/AppLockScreen';
 import { AuthScreen } from './components/AuthScreen';
 import { CloudMigrationModal } from './components/CloudMigrationModal';
@@ -371,6 +372,7 @@ const MainLayout: React.FC = () => {
 export default function App() {
   return (
     <BoutiqueProvider>
+      <AutoUrdu />
       <MainLayout />
     </BoutiqueProvider>
   );
