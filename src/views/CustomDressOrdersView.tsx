@@ -1,3 +1,4 @@
+import { AddCustomItem } from '../components/AddCustomItem';
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useBoutique } from '../context/BoutiqueContext';
@@ -72,6 +73,7 @@ export const CustomDressOrdersView: React.FC = () => {
     customOrders,
     customers,
     createCustomOrder,
+    addListValue,
     updateCustomOrderStatus,
     updateCustomOrder,
     deleteCustomOrder,
@@ -168,7 +170,10 @@ export const CustomDressOrdersView: React.FC = () => {
   // Handle Category Change
   const handleCategoryChange = (cat: string) => {
     setFormCategory(cat);
-    setAccessories(getCategoryAccessories(cat));
+    setAccessories((prev) => [
+      ...getCategoryAccessories(cat),
+      ...prev.filter((a) => a.id.startsWith('acc-custom-')),
+    ]);
 
     // Check if customer already has measurements for this category
     if (formCustomerId) {
@@ -216,6 +221,29 @@ export const CustomDressOrdersView: React.FC = () => {
   // Remove Reference Image
   const handleRemoveImage = (index: number) => {
     setFormReferenceImages(formReferenceImages.filter((_, i) => i !== index));
+  };
+
+  const handleAddCustomItem = async (name: string, printName: string, saveToList: boolean) => {
+    const same = (a: OutfitAccessory) => a.name.toLowerCase() === name.toLowerCase();
+    setAccessories((prev) =>
+      prev.some(same)
+        ? prev.map((a) => (same(a) ? { ...a, isIncluded: true, printName: printName || name } : a))
+        : [
+            ...prev,
+            {
+              id: 'acc-custom-' + Date.now(),
+              name,
+              printName: printName || name,
+              category: 'Custom',
+              isMandatory: false,
+              price: 0,
+              isIncluded: true,
+            },
+          ]
+    );
+    if (saveToList) {
+      await addListValue({ listType: 'invoice_item', value: name, printName: printName || undefined });
+    }
   };
 
   // Toggle Accessory
@@ -1414,6 +1442,8 @@ For inquiries, contact us at ${settings.phone || '+92 42 35748899'}. Thank you f
                   ))}
                 </div>
               </div>
+
+              <AddCustomItem onAdd={handleAddCustomItem} />
 
               {/* Financials & Quotes */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
