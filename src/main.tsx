@@ -1,9 +1,9 @@
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
-import './theme-light.css';
-import {applyTheme, getTheme} from './lib/theme';
+import {startTheme} from './lib/theme';
+import './themes.css';
 
-applyTheme(getTheme());
+startTheme();
 
 createRoot(document.getElementById('root')!).render(<App />);
