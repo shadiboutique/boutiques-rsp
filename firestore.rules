@@ -85,6 +85,13 @@ service cloud.firestore {
     }
 
     // Shop root metadata document
+    // Each signed-in person's own appearance choice; no business data
+    match /userPrefs/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid &&
+        request.resource.data.keys().hasOnly(['palette', 'mode', 'colors']);
+    }
+
     match /shops/{shopId} {
       allow get: if isActiveMember(shopId) || (isSignedIn() && resource != null && resource.data.ownerUid == request.auth.uid);
       allow list: if false;

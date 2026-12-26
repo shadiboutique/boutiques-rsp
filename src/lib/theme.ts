@@ -3,7 +3,35 @@ import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { auth, db } from './firebase';
 
 export type Mode = 'dark' | 'light';
-export interface Look { palette: string; mode: Mode }
+export interface Look { palette: string; mode: Mode; colors?: string[] }
+
+export const CUSTOM_DEFAULT = ['#641B2B', '#C6A15B', '#641B2B']; // main, highlight, background tint
+
+const isHex = (c: unknown): c is string => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
+const channels = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+const toHex = (v: number[]) => '#' + v.map((n) => Math.round(n).toString(16).padStart(2, '0')).join('');
+const blend = (a: string, b: string, part: number) => toHex(channels(a).map((n, i) => n * part + channels(b)[i] * (1 - part)));
+const luminance = (c: string) => {
+  const [r, g, b] = channels(c).map((n) => (n / 255 <= 0.03928 ? n / 255 / 12.92 : ((n / 255 + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+/** Turns three freely chosen colours into a palette that keeps text readable. */
+function customPalette(colors: string[] = []): [string, string, string, string, string, string] {
+  let [main, accent, tint] = CUSTOM_DEFAULT.map((d, i) => (isHex(colors[i]) ? colors[i] : d));
+  while (luminance(main) > 0.15) main = blend(main, '#000000', 0.9); // white button text stays readable
+  while (luminance(accent) < 0.35) accent = blend(accent, '#ffffff', 0.9); // readable on dark surfaces
+  return ['Custom', main, accent, blend(tint, '#08080a', 0.12), blend(tint, '#141418', 0.2), blend(tint, '#ffffff', 0.08)];
+}
+
+const isPalette = (id: string) => id === 'custom' || Object.prototype.hasOwnProperty.call(PALETTES, id);
+
+function toLook(data: any): Look | null {
+  if (!data || !isPalette(data.palette)) return null;
+  const look: Look = { palette: data.palette, mode: data.mode === 'light' ? 'light' : 'dark' };
+  if (Array.isArray(data.colors)) look.colors = data.colors.filter(isHex).slice(0, 3);
+  return look;
+}
 
 /** [name, primary, accent, dark background, dark surface, light background] */
 export const PALETTES: Record<string, [string, string, string, string, string, string]> = {
@@ -21,8 +49,8 @@ export const PALETTES: Record<string, [string, string, string, string, string, s
 export const DEFAULT_LOOK: Look = { palette: 'signature', mode: 'dark' };
 const KEY = 'shadi_look';
 
-export function tokens({ palette, mode }: Look): Record<string, string> {
-  const [, primary, accent, bg, surface, lightBg] = PALETTES[palette] ?? PALETTES.signature;
+export function tokens({ palette, mode, colors }: Look): Record<string, string> {
+  const [, primary, accent, bg, surface, lightBg] = palette === 'custom' ? customPalette(colors) : PALETTES[palette] ?? PALETTES.signature;
   const dark = mode === 'dark';
   const text = dark ? '#F4EFE6' : '#1C1518';
   const surf = dark ? surface : '#FFFFFF';
@@ -51,7 +79,8 @@ export function tokens({ palette, mode }: Look): Record<string, string> {
 export function getLook(): Look {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    if (saved && PALETTES[saved.palette]) return { palette: saved.palette, mode: saved.mode === 'light' ? 'light' : 'dark' };
+    const look = toLook(saved);
+    if (look) return look;
     if (localStorage.getItem('shadi_theme') === 'light') return { ...DEFAULT_LOOK, mode: 'light' };
   } catch {
     // storage blocked or damaged: use the default
@@ -83,7 +112,7 @@ export async function saveLook(look: Look): Promise<'cloud' | 'device'> {
   if (!uid) return 'device';
   try {
     await Promise.race([
-      setDoc(doc(db, 'userPrefs', uid), { palette: look.palette, mode: look.mode }),
+      setDoc(doc(db, 'userPrefs', uid), { palette: look.palette, mode: look.mode, ...(look.colors ? { colors: look.colors } : {}) }),
       new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 5000)),
     ]);
     return 'cloud';
@@ -98,8 +127,8 @@ export function startTheme(): void {
     if (!user) return;
     try {
       const data = (await getDoc(doc(db, 'userPrefs', user.uid))).data();
-      if (data && PALETTES[data.palette]) {
-        const look: Look = { palette: data.palette, mode: data.mode === 'light' ? 'light' : 'dark' };
+      const look = toLook(data);
+      if (look) {
         remember(look);
         applyLook(look);
       }
