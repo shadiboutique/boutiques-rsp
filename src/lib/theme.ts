@@ -1,7 +1,3 @@
-import { onAuthStateChanged } from 'firebase/auth';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
-import { auth, db } from './firebase';
-
 export type Mode = 'dark' | 'light';
 export interface Look { palette: string; mode: Mode; colors?: string[] }
 
@@ -104,36 +100,13 @@ function remember(look: Look) {
   }
 }
 
-/** Saves on this device and, when signed in, in this user's own preference document. */
-export async function saveLook(look: Look): Promise<'cloud' | 'device'> {
+/** Saves on this device only, so changing theme never costs a database read or write. */
+export async function saveLook(look: Look): Promise<'device'> {
   applyLook(look);
   remember(look);
-  const uid = auth.currentUser?.uid;
-  if (!uid) return 'device';
-  try {
-    await Promise.race([
-      setDoc(doc(db, 'userPrefs', uid), { palette: look.palette, mode: look.mode, ...(look.colors ? { colors: look.colors } : {}) }),
-      new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 5000)),
-    ]);
-    return 'cloud';
-  } catch {
-    return 'device';
-  }
+  return 'device';
 }
 
 export function startTheme(): void {
   applyLook(getLook());
-  onAuthStateChanged(auth, async (user) => {
-    if (!user) return;
-    try {
-      const data = (await getDoc(doc(db, 'userPrefs', user.uid))).data();
-      const look = toLook(data);
-      if (look) {
-        remember(look);
-        applyLook(look);
-      }
-    } catch {
-      // offline or rule not published yet: keep the device preference
-    }
-  });
 }

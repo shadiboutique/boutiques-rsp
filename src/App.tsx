@@ -1,3 +1,4 @@
+import { DailySync } from './components/DailySync';
 import { SyncAlert } from './components/SyncAlert';
 import React, { useState, useMemo, useEffect } from 'react';
 import { BoutiqueProvider, useBoutique, PermissionCheckKey } from './context/BoutiqueContext';
@@ -375,6 +376,7 @@ export default function App() {
     <BoutiqueProvider>
       <AutoUrdu />
       <SyncAlert />
+      <DailySync />
       <MainLayout />
     </BoutiqueProvider>
   );

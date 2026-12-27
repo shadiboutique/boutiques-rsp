@@ -629,6 +629,18 @@ function formatFirebaseAuthError(err: unknown): {
   return { message: rawMsg || 'Authentication failed. Please try again.' };
 }
 
+/** Short fingerprint of data that ignores the order of object keys. */
+function contentSignature(value: unknown): string {
+  const text = JSON.stringify(value, (_key, v) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([x], [y]) => x.localeCompare(y)))
+      : v
+  );
+  let hash = 5381;
+  for (let i = 0; i < text.length; i += 1) hash = ((hash << 5) + hash + text.charCodeAt(i)) | 0;
+  return `${text.length}:${hash}`;
+}
+
 export const BoutiqueProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [language, setLanguageState] = useState<Language>(() => {
     return (localStorage.getItem('shadi_lang') as Language) || 'en';
@@ -2083,10 +2095,17 @@ export const BoutiqueProvider: React.FC<{ children: ReactNode }> = ({ children }
     }
     if (!settings.websiteConfig?.enabled || !settings.websiteConfig?.autoSyncOnChange) return;
     if (autoSyncTimerRef.current) window.clearTimeout(autoSyncTimerRef.current);
+    // Publish only when the website content really changed. Publishing also saves settings, which comes
+    // back from the cloud as new objects and would otherwise start another publish, endlessly.
+    const signature = contentSignature([[...products].sort((a, b) => a.id.localeCompare(b.id)), [...categories].sort((a, b) => a.id.localeCompare(b.id)), settings.businessName, settings.tagline, settings.showcase3D]);
+    const signatureKey = `${LOCAL_STORAGE_KEY_PREFIX}published_signature_${shopId}`;
+    if (localStorage.getItem(signatureKey) === signature) return;
     autoSyncTimerRef.current = window.setTimeout(() => {
       if (!auth.currentUser || !isCloudActiveRef.current) return;
+      // Remember before publishing, so a slow server cannot cause a second attempt for the same content
+      localStorage.setItem(signatureKey, signature);
       publishCatalogRef.current().catch(() => {});
-    }, 1200);
+    }, 5000);
     return () => {
       if (autoSyncTimerRef.current) {
         window.clearTimeout(autoSyncTimerRef.current);

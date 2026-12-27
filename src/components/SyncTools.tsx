@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { doc, getDocFromServer, waitForPendingWrites } from 'firebase/firestore';
 import { db } from '../lib/firebase';
+import { DailySyncSettings } from './DailySync';
 import { useBoutique } from '../context/BoutiqueContext';
 
 const within = <T,>(ms: number, job: Promise<T>) =>
@@ -56,6 +57,7 @@ export const SyncTools: React.FC = () => {
         </button>
         <button type="button" onClick={check} className="theme-chip justify-center">Check Sync</button>
       </div>
+      <DailySyncSettings />
       {result && <p role="status" className="text-xs font-bold mt-2 break-words">{result}</p>}
     </section>
   );
