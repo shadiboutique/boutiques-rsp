@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { DailySync } from './components/DailySync';
 import { SyncAlert } from './components/SyncAlert';
 import React, { useState, useMemo, useEffect } from 'react';
@@ -11,32 +12,68 @@ import { AuthScreen } from './components/AuthScreen';
 import { CloudMigrationModal } from './components/CloudMigrationModal';
 import { Crown, ShieldAlert, CloudUpload, X } from 'lucide-react';
 
+// Each screen is downloaded when first needed, so the app opens quickly
+const viewLoaders = {
+  DashboardView: () => import('./views/DashboardView'),
+  InventoryView: () => import('./views/InventoryView'),
+  CategoriesView: () => import('./views/CategoriesView'),
+  ListOfValuesView: () => import('./views/ListOfValuesView'),
+  NewBookingView: () => import('./views/NewBookingView'),
+  RentalBookingsView: () => import('./views/RentalBookingsView'),
+  BookingDetailView: () => import('./views/BookingDetailView'),
+  DressHandoverView: () => import('./views/DressHandoverView'),
+  DressReturnsView: () => import('./views/DressReturnsView'),
+  SecurityDepositsView: () => import('./views/SecurityDepositsView'),
+  CustomDressOrdersView: () => import('./views/CustomDressOrdersView'),
+  SalesView: () => import('./views/SalesView'),
+  NewSaleView: () => import('./views/NewSaleView'),
+  CustomersView: () => import('./views/CustomersView'),
+  CalendarView: () => import('./views/CalendarView'),
+  PaymentsView: () => import('./views/PaymentsView'),
+  ExpensesView: () => import('./views/ExpensesView'),
+  DailyReportsView: () => import('./views/DailyReportsView'),
+  FinancialReportsView: () => import('./views/FinancialReportsView'),
+  ProductProfitabilityView: () => import('./views/ProductProfitabilityView'),
+  RemindersView: () => import('./views/RemindersView'),
+  WorkshopAndTrialsView: () => import('./views/WorkshopAndTrialsView'),
+  StaffView: () => import('./views/StaffView'),
+  SettingsView: () => import('./views/SettingsView'),
+  StorefrontView: () => import('./views/StorefrontView'),
+};
+const DashboardView = lazy(() => viewLoaders.DashboardView().then((m) => ({ default: m.DashboardView })));
+const InventoryView = lazy(() => viewLoaders.InventoryView().then((m) => ({ default: m.InventoryView })));
+const CategoriesView = lazy(() => viewLoaders.CategoriesView().then((m) => ({ default: m.CategoriesView })));
+const ListOfValuesView = lazy(() => viewLoaders.ListOfValuesView().then((m) => ({ default: m.ListOfValuesView })));
+const NewBookingView = lazy(() => viewLoaders.NewBookingView().then((m) => ({ default: m.NewBookingView })));
+const RentalBookingsView = lazy(() => viewLoaders.RentalBookingsView().then((m) => ({ default: m.RentalBookingsView })));
+const BookingDetailView = lazy(() => viewLoaders.BookingDetailView().then((m) => ({ default: m.BookingDetailView })));
+const DressHandoverView = lazy(() => viewLoaders.DressHandoverView().then((m) => ({ default: m.DressHandoverView })));
+const DressReturnsView = lazy(() => viewLoaders.DressReturnsView().then((m) => ({ default: m.DressReturnsView })));
+const SecurityDepositsView = lazy(() => viewLoaders.SecurityDepositsView().then((m) => ({ default: m.SecurityDepositsView })));
+const CustomDressOrdersView = lazy(() => viewLoaders.CustomDressOrdersView().then((m) => ({ default: m.CustomDressOrdersView })));
+const SalesView = lazy(() => viewLoaders.SalesView().then((m) => ({ default: m.SalesView })));
+const NewSaleView = lazy(() => viewLoaders.NewSaleView().then((m) => ({ default: m.NewSaleView })));
+const CustomersView = lazy(() => viewLoaders.CustomersView().then((m) => ({ default: m.CustomersView })));
+const CalendarView = lazy(() => viewLoaders.CalendarView().then((m) => ({ default: m.CalendarView })));
+const PaymentsView = lazy(() => viewLoaders.PaymentsView().then((m) => ({ default: m.PaymentsView })));
+const ExpensesView = lazy(() => viewLoaders.ExpensesView().then((m) => ({ default: m.ExpensesView })));
+const DailyReportsView = lazy(() => viewLoaders.DailyReportsView().then((m) => ({ default: m.DailyReportsView })));
+const FinancialReportsView = lazy(() => viewLoaders.FinancialReportsView().then((m) => ({ default: m.FinancialReportsView })));
+const ProductProfitabilityView = lazy(() => viewLoaders.ProductProfitabilityView().then((m) => ({ default: m.ProductProfitabilityView })));
+const RemindersView = lazy(() => viewLoaders.RemindersView().then((m) => ({ default: m.RemindersView })));
+const WorkshopAndTrialsView = lazy(() => viewLoaders.WorkshopAndTrialsView().then((m) => ({ default: m.WorkshopAndTrialsView })));
+const StaffView = lazy(() => viewLoaders.StaffView().then((m) => ({ default: m.StaffView })));
+const SettingsView = lazy(() => viewLoaders.SettingsView().then((m) => ({ default: m.SettingsView })));
+const StorefrontView = lazy(() => viewLoaders.StorefrontView().then((m) => ({ default: m.StorefrontView })));
+
+// Fetch the remaining screens quietly after start-up, so switching between them is instant
+window.setTimeout(() => {
+  Object.values(viewLoaders).reduce<Promise<unknown>>((chain, load) => chain.then((): Promise<unknown> => load()).catch(() => {}), Promise.resolve());
+}, 6000);
+
+const ScreenLoading = () => <div className="screen-loading" aria-label="Loading" />;
+
 // Views
-import { DashboardView } from './views/DashboardView';
-import { InventoryView } from './views/InventoryView';
-import { CategoriesView } from './views/CategoriesView';
-import { ListOfValuesView } from './views/ListOfValuesView';
-import { NewBookingView } from './views/NewBookingView';
-import { RentalBookingsView } from './views/RentalBookingsView';
-import { BookingDetailView } from './views/BookingDetailView';
-import { DressHandoverView } from './views/DressHandoverView';
-import { DressReturnsView } from './views/DressReturnsView';
-import { SecurityDepositsView } from './views/SecurityDepositsView';
-import { CustomDressOrdersView } from './views/CustomDressOrdersView';
-import { SalesView } from './views/SalesView';
-import { NewSaleView } from './views/NewSaleView';
-import { CustomersView } from './views/CustomersView';
-import { CalendarView } from './views/CalendarView';
-import { PaymentsView } from './views/PaymentsView';
-import { ExpensesView } from './views/ExpensesView';
-import { DailyReportsView } from './views/DailyReportsView';
-import { FinancialReportsView } from './views/FinancialReportsView';
-import { ProductProfitabilityView } from './views/ProductProfitabilityView';
-import { RemindersView } from './views/RemindersView';
-import { WorkshopAndTrialsView } from './views/WorkshopAndTrialsView';
-import { StaffView } from './views/StaffView';
-import { SettingsView } from './views/SettingsView';
-import { StorefrontView } from './views/StorefrontView';
 
 const TAB_PERMISSIONS: Partial<Record<NavTab, PermissionCheckKey>> = {
   inventory: 'canManageInventory',
@@ -106,7 +143,7 @@ const MainLayout: React.FC = () => {
   // Public Standalone Showroom Route (no login required)
   if (publicWebsiteMode) {
     return (
-      <StorefrontView
+      <Suspense fallback={<ScreenLoading />}><StorefrontView
         shopIdParam={urlParams.shopParam}
         isPublicStandalone={true}
         // Customers who open the public website link (/shop or ?view=website) must NOT see the
@@ -123,7 +160,7 @@ const MainLayout: React.FC = () => {
                 }
               }
         }
-      />
+      /></Suspense>
     );
   }
 
@@ -154,7 +191,7 @@ const MainLayout: React.FC = () => {
 
   // Preview Online Showroom while signed in
   if (activeTab === 'website_preview') {
-    return <StorefrontView onExitPreview={() => setActiveTab('dashboard')} />;
+    return <Suspense fallback={<ScreenLoading />}><StorefrontView onExitPreview={() => setActiveTab('dashboard')} /></Suspense>;
   }
 
   const openBookingsFilter = (filter: 'All' | 'pending_pickup' | 'returnable') => {
@@ -355,7 +392,7 @@ const MainLayout: React.FC = () => {
         )}
 
         <main className="flex-1 p-3 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full min-w-0">
-          {renderActiveView()}
+          <Suspense fallback={<ScreenLoading />}>{renderActiveView()}</Suspense>
         </main>
       </div>
 

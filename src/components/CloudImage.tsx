@@ -13,7 +13,7 @@ export const FALLBACK_BRIDAL_IMAGE =
 // Ask Cloudinary for a smaller, modern-format copy (much faster on mobile data)
 const optimizeSrc = (url: string) =>
   url.startsWith('https://res.cloudinary.com/')
-    ? url.replace(/\/image\/upload\/(v\d+\/)/, '/image/upload/f_auto,q_auto,c_limit,w_1000/$1')
+    ? url.replace(/\/image\/upload\/(v\d+\/)/, '/image/upload/f_auto,q_auto,c_limit,w_700/$1')
     : url;
 
 // One instance per image address, so state from a previous photo can never hide the next one

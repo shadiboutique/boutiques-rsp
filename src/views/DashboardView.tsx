@@ -2,7 +2,6 @@ import { DashboardInsights } from '../components/DashboardInsights';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useBoutique } from '../context/BoutiqueContext';
 import { NavTab } from '../components/Sidebar';
-import { CoutureAtelierCanvas } from '../components/CoutureAtelierCanvas';
 import { Couture3DModal } from '../components/Couture3DModal';
 import { getKarachiDateString, addDaysToDateStr, diffDaysDateStr } from '../lib/dateUtils';
 import {
@@ -27,6 +26,8 @@ import {
   MessageCircle,
   Box,
 } from 'lucide-react';
+
+const CoutureAtelierCanvas = React.lazy(() => import('../components/CoutureAtelierCanvas').then((m) => ({ default: m.CoutureAtelierCanvas })));
 
 interface DashboardViewProps {
   setActiveTab: (tab: NavTab) => void;
@@ -166,12 +167,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ setActiveTab, onOp
       <div className="relative overflow-hidden rounded-2xl border border-[#D4AF37]/35 bg-[#0D0E12] p-6 sm:p-8 min-h-[156px]">
         {is3DEnabled && (
           <div className="hidden md:block absolute inset-y-0 right-0 w-1/2 pointer-events-none opacity-90">
-            <CoutureAtelierCanvas
+            <React.Suspense fallback={null}><CoutureAtelierCanvas
               variant="banner"
               fabricPalette="crimson"
               dressCategory={featuredBannerDress?.category || showcase3D?.defaultCategory}
               dressColor={featuredBannerDress?.color}
-            />
+            /></React.Suspense>
           </div>
         )}
         <div className="absolute inset-0 bg-gradient-to-r from-[#0D0E12] via-[#101116]/90 to-transparent pointer-events-none" />

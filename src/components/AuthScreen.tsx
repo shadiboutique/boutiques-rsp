@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { useBoutique } from '../context/BoutiqueContext';
 import { checkServerHealth, verifyMasterLockBackend } from '../lib/adminApi';
 import { FIREBASE_CONFIG } from '../lib/firebase';
-import { CoutureAtelierCanvas } from './CoutureAtelierCanvas';
 import {
   Crown,
   Mail,
@@ -25,6 +24,8 @@ import {
   Check,
   ExternalLink,
 } from 'lucide-react';
+
+const CoutureAtelierCanvas = React.lazy(() => import('./CoutureAtelierCanvas').then((m) => ({ default: m.CoutureAtelierCanvas })));
 
 const SUPPORT_WHATSAPP_ROUTE = '/api/support/whatsapp';
 
@@ -259,11 +260,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenWebsite }) => {
   return (
     <div className="neo-auth min-h-screen bg-[#070709] text-[#EDE8DF] flex items-center justify-center p-4 relative overflow-x-hidden">
       <div className="fixed inset-0 pointer-events-none opacity-80">
-        <CoutureAtelierCanvas
+        <React.Suspense fallback={null}><CoutureAtelierCanvas
           variant="auth"
           fabricPalette="crimson"
           dressCategory={settings.showcase3D?.defaultCategory || 'Bridal Wear'}
-        />
+        /></React.Suspense>
       </div>
       <div className="fixed inset-0 bg-[radial-gradient(circle_at_center,rgba(7,7,9,0.25)_0%,rgba(7,7,9,0.82)_75%)] pointer-events-none" />
 

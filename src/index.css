@@ -327,3 +327,5 @@ p, h1, h2, h3, h4, td, label { overflow-wrap: anywhere; }
 }
 html[data-theme] .neo-auth .grid.grid-cols-3 > button { background: transparent !important; color: #3a4060 !important; -webkit-text-fill-color: #3a4060 !important; }
 html[data-theme] .neo-auth .grid.grid-cols-3 > button.shadow-sm { background: #4b57a8 !important; color: #fff !important; -webkit-text-fill-color: #fff !important; }
+
+.screen-loading { width: 34px; height: 34px; margin: 20vh auto; border-radius: 50%; border: 3px solid rgba(128,128,128,.25); border-top-color: var(--color-accent, #C6A15B); animation: spin .7s linear infinite; }
