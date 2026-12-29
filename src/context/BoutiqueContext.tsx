@@ -1,3 +1,4 @@
+import { availableFrom } from '../lib/catalogRules';
 import { syncAlert } from '../lib/syncAlert';
 import React, {
   createContext,
@@ -1993,6 +1994,7 @@ export const BoutiqueProvider: React.FC<{ children: ReactNode }> = ({ children }
         defaultRentalPrice: wc.showPrices ? p.defaultRentalPrice : 0,
         defaultSellingPrice: wc.showPrices ? p.defaultSellingPrice : 0,
         status: p.status,
+        availableOn: availableFrom(p.id, bookings),
         availableFor: p.availableFor,
         images: (p.images || []).filter((img) => !img.startsWith('data:') || img.length < 350_000),
       }));
@@ -2070,7 +2072,7 @@ export const BoutiqueProvider: React.FC<{ children: ReactNode }> = ({ children }
         };
       }
     },
-    [settings, products, categories, shopId, isCloudActive, firebaseUser, localAuthMode, accountStatus, syncDoc, addAuditLog]
+    [settings, products, categories, shopId, isCloudActive, firebaseUser, localAuthMode, accountStatus, syncDoc, addAuditLog, bookings]
   );
 
   // Auto-sync public website catalog cleanly when enabled & inventory/settings mutate
@@ -2097,7 +2099,7 @@ export const BoutiqueProvider: React.FC<{ children: ReactNode }> = ({ children }
     if (autoSyncTimerRef.current) window.clearTimeout(autoSyncTimerRef.current);
     // Publish only when the website content really changed. Publishing also saves settings, which comes
     // back from the cloud as new objects and would otherwise start another publish, endlessly.
-    const signature = contentSignature([[...products].sort((a, b) => a.id.localeCompare(b.id)), [...categories].sort((a, b) => a.id.localeCompare(b.id)), settings.businessName, settings.tagline, settings.showcase3D]);
+    const signature = contentSignature([[...products].sort((a, b) => a.id.localeCompare(b.id)), [...categories].sort((a, b) => a.id.localeCompare(b.id)), settings.businessName, settings.tagline, settings.showcase3D, products.map((p) => availableFrom(p.id, bookings)).sort()]);
     const signatureKey = `${LOCAL_STORAGE_KEY_PREFIX}published_signature_${shopId}`;
     if (localStorage.getItem(signatureKey) === signature) return;
     autoSyncTimerRef.current = window.setTimeout(() => {
@@ -2112,7 +2114,7 @@ export const BoutiqueProvider: React.FC<{ children: ReactNode }> = ({ children }
         autoSyncTimerRef.current = null;
       }
     };
-  }, [products, categories, settings.businessName, settings.tagline, settings.showcase3D, settings.websiteConfig?.enabled, settings.websiteConfig?.autoSyncOnChange, isCloudActive]);
+  }, [products, categories, settings.businessName, settings.tagline, settings.showcase3D, settings.websiteConfig?.enabled, settings.websiteConfig?.autoSyncOnChange, isCloudActive, bookings]);
 
   const setRole = (role: UserRole) => {
     if (isCloudActive) return; // In live cloud sessions, roles come strictly from verified Firestore membership

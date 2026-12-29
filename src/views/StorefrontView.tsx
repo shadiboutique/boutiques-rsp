@@ -1,3 +1,5 @@
+import { applyLook, getLook } from '../lib/theme';
+import { dressKind } from '../lib/catalogRules';
 import React, { useState, useEffect, useMemo } from 'react';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db, DEFAULT_SHOP_ID } from '../lib/firebase';
@@ -84,6 +86,14 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
   const [show3DShowcase, setShow3DShowcase] = useState(false);
   const [heroCycleIdx, setHeroCycleIdx] = useState(0);
+
+  // The public website keeps its own colours; the staff app's theme must not repaint it
+  useEffect(() => {
+    const root = document.documentElement;
+    delete root.dataset.palette;
+    root.dataset.theme = 'site';
+    return () => applyLook(getLook());
+  }, []);
   const [customOpen, setCustomOpen] = useState(false);
   const [customRef, setCustomRef] = useState<Product | null>(null);
   const [customForm, setCustomForm] = useState({
@@ -176,6 +186,22 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const wc = effectiveCatalog.websiteConfig || {};
   const showPrices = wc.showPrices !== false;
   const showAvailability = wc.showAvailabilityBadge !== false;
+
+  // Banner: lehenga photos that change one after another
+  const bannerImages = useMemo(
+    () =>
+      (effectiveCatalog.products || [])
+        .filter((p) => p.images?.[0] && p.status !== 'sold' && dressKind(p) === 'LEHENGA')
+        .map((p) => p.images[0])
+        .slice(0, 8),
+    [effectiveCatalog.products]
+  );
+  const [bannerIdx, setBannerIdx] = useState(0);
+  useEffect(() => {
+    if (bannerImages.length < 2) return;
+    const id = window.setInterval(() => setBannerIdx((i) => i + 1), 4000);
+    return () => window.clearInterval(id);
+  }, [bannerImages.length]);
 
   const filteredDresses = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -424,9 +450,16 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
 
       {/* Hero */}
       <section className="relative bg-[#3B0F1E] overflow-hidden">
-        {heroImg && (
+        {(bannerImages.length > 0 || heroImg) && (
           <div className="absolute inset-y-0 right-0 w-full md:w-3/5">
-            <img src={heroImg} alt="Featured couture" className="w-full h-full object-cover opacity-50 md:opacity-90" />
+            {(bannerImages.length > 0 ? bannerImages : [heroImg!]).map((src, i, all) => (
+              <img
+                key={src.slice(-60) + i}
+                src={src}
+                alt="Featured couture"
+                className={`absolute inset-0 w-full h-full object-cover object-top transition-opacity duration-1000 ${i === bannerIdx % all.length ? 'opacity-50 md:opacity-90' : 'opacity-0'}`}
+              />
+            ))}
             <div className="absolute inset-0 bg-gradient-to-r from-[#3B0F1E] via-[#3B0F1E]/70 md:via-[#3B0F1E]/30 to-transparent" />
           </div>
         )}
@@ -601,7 +634,11 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     <CloudImage src={dress.images?.[0]} alt={dress.name} fallbackText={dress.name} className="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
                     {showAvailability && (
                       <span className={`absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${dress.status === 'available' ? 'bg-[#3B0F1E]/90 text-[#E9D2A3]' : 'bg-white/90 text-[#8A5A63]'}`}>
-                        {dress.status === 'available' ? 'Available' : dress.status}
+                        {(dress as any).availableOn
+                          ? (dress as any).availableOn === 'ask'
+                            ? 'Unavailable · WhatsApp karein'
+                            : `Available from ${new Date((dress as any).availableOn + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`
+                          : dress.status === 'available' ? 'Available' : dress.status}
                       </span>
                     )}
                   </div>

@@ -1,3 +1,4 @@
+import { dressKind } from './catalogRules';
 import { Product } from '../types';
 
 /**
@@ -67,33 +68,9 @@ export const DRESS_QUICK_FILTERS: DressQuickFilter[] = [
 export const matchesDressFilter = (product: Product, filterId: string): boolean => {
   if (!filterId || filterId === 'ALL' || filterId === 'All') return true;
   const f = filterId.toUpperCase();
-  const haystack = `${product.category} ${product.subcategory} ${product.name} ${product.description || ''}`.toUpperCase();
-
-  if (f === 'SUITS') {
-    return (
-      haystack.includes('SUIT') ||
-      haystack.includes('PARTY WEAR') ||
-      haystack.includes('FORMAL') ||
-      haystack.includes('GOWN')
-    );
-  }
-  if (f === 'MEHNDI') {
-    return (
-      haystack.includes('MEHNDI') ||
-      haystack.includes('MAYON') ||
-      haystack.includes('GHARARA') ||
-      haystack.includes('SHARARA') ||
-      haystack.includes('SHENDI')
-    );
-  }
   if (f === 'BRIDAL') {
-    return (
-      haystack.includes('BRIDAL') ||
-      haystack.includes('BARAT') ||
-      haystack.includes('WALIMA') ||
-      haystack.includes('VALIMA')
-    );
+    const text = `${product.category} ${product.subcategory} ${product.name}`.toUpperCase();
+    return /BRIDAL|BARAT|WALIMA|VALIMA/.test(text);
   }
-
-  return haystack.includes(f);
+  return dressKind(product) === f;
 };
