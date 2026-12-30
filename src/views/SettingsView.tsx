@@ -1,3 +1,4 @@
+import { SchemeSettings } from '../components/Scheme';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { SyncTools } from '../components/SyncTools';
 import React, { useState, useEffect, useRef } from 'react';
@@ -1072,6 +1073,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     <div className="max-w-4xl mx-auto space-y-6 pb-12">
       <ThemeToggle />
       <SyncTools />
+      <SchemeSettings />
 
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center pb-4 border-b border-zinc-800 gap-3">

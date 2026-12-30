@@ -1,3 +1,4 @@
+import { buildScheme } from '../lib/scheme';
 import { availableFrom } from '../lib/catalogRules';
 import { syncAlert } from '../lib/syncAlert';
 import React, {
@@ -243,6 +244,7 @@ interface BoutiqueContextType {
 
   // Booking Actions
   createBooking: (bookingData: {
+    schemeWorker?: string;
     customerId: string;
     customerName: string;
     customerPhone: string;
@@ -373,6 +375,7 @@ interface BoutiqueContextType {
   // Sales Actions
   deleteSale: (id: string) => Promise<void>;
   createSale: (saleData: {
+    schemeWorker?: string;
     productId: string;
     quantity?: number;
     customerId?: string;
@@ -2334,6 +2337,7 @@ export const BoutiqueProvider: React.FC<{ children: ReactNode }> = ({ children }
 
   // Create Booking (uses Firestore transaction check when cloud active to prevent stock/race conflicts)
   const createBooking = async (bookingData: {
+    schemeWorker?: string;
     customerId: string;
     customerName: string;
     customerPhone: string;
@@ -2450,6 +2454,7 @@ export const BoutiqueProvider: React.FC<{ children: ReactNode }> = ({ children }
     );
 
     const newBooking: Booking = {
+      scheme: buildScheme(bookingData.schemeWorker, bookingData.items?.length ? bookingData.items : [{ productId: bookingData.productId }], bookingData.negotiatedRentalPrice - (bookingData.discount || 0), products, settings, 'rent'),
       id: bookingId,
       bookingNumber,
       customerId: bookingData.customerId,
@@ -3177,6 +3182,7 @@ export const BoutiqueProvider: React.FC<{ children: ReactNode }> = ({ children }
 
   // Direct Sale (uses Firestore transaction to protect stock concurrency across devices)
   const createSale = async (saleData: {
+    schemeWorker?: string;
     productId: string;
     quantity?: number;
     customerId?: string;
@@ -3215,6 +3221,7 @@ export const BoutiqueProvider: React.FC<{ children: ReactNode }> = ({ children }
     const todayStr = getKarachiDateString();
 
     const newSale: Sale = {
+      scheme: buildScheme(saleData.schemeWorker, [{ productId: saleData.productId }], saleData.negotiatedPrice - (saleData.discount || 0), products, settings, 'sale'),
       id: saleId,
       invoiceNumber,
       customerId: saleData.customerId,

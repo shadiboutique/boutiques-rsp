@@ -1,3 +1,4 @@
+import { SchemeWorkerField } from '../components/Scheme';
 import React, { useState, useMemo } from 'react';
 import { useBoutique } from '../context/BoutiqueContext';
 import { NavTab } from '../components/Sidebar';
@@ -79,6 +80,7 @@ export const NewBookingView: React.FC<NewBookingViewProps> = ({ setActiveTab, on
   const returnDay = new Date(`${addDaysToDateStr(todayStr, 4)}T00:00:00Z`);
   const formatDate = (d: Date) => d.toISOString().split('T')[0];
 
+  const [schemeWorker, setSchemeWorker] = useState('');
   const [rentalStartDate, setRentalStartDate] = useState(formatDate(tomorrow));
   const [deliveryDate, setDeliveryDate] = useState(formatDate(tomorrow));
   const [eventDate, setEventDate] = useState(formatDate(eventDay));
@@ -598,6 +600,7 @@ export const NewBookingView: React.FC<NewBookingViewProps> = ({ setActiveTab, on
         securityChoice === 'id_card' ? 'id_card' : 'cash_deposit';
 
       const res = await createBooking({
+        schemeWorker,
         customerId: finalCustId,
         customerName: customerName.trim(),
         customerPhone: customerPhone.trim(),
@@ -1843,6 +1846,7 @@ export const NewBookingView: React.FC<NewBookingViewProps> = ({ setActiveTab, on
                 </div>
               </div>
 
+          <SchemeWorkerField value={schemeWorker} onChange={setSchemeWorker} />
               <button
                 type="submit"
                 disabled={isSubmitting || !isAvailable}

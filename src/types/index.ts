@@ -208,6 +208,7 @@ export interface BookingLineItem {
 }
 
 export interface Booking {
+  scheme?: { worker: string; lines: { productId: string; name: string; price: number; rate: number; amount: number }[] };
   id: string;
   bookingNumber: string;
   customerId: string;
@@ -410,6 +411,7 @@ export interface Payment {
 }
 
 export interface Sale {
+  scheme?: { worker: string; lines: { productId: string; name: string; price: number; rate: number; amount: number }[] };
   id: string;
   invoiceNumber: string;
   customerId?: string;

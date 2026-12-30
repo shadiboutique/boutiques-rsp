@@ -1,3 +1,4 @@
+import { SchemeWorkerField } from '../components/Scheme';
 import React, { useState, useMemo, useEffect } from 'react';
 import { useBoutique } from '../context/BoutiqueContext';
 import { NavTab } from '../components/Sidebar';
@@ -59,6 +60,7 @@ export const NewSaleView: React.FC<NewSaleViewProps> = ({ setActiveTab, preselec
   }, [products]);
 
   // Selected product
+  const [schemeWorker, setSchemeWorker] = useState('');
   const [selectedProductId, setSelectedProductId] = useState<string>(
     preselectedProductId && availableForSaleProducts.some((p) => p.id === preselectedProductId)
       ? preselectedProductId
@@ -307,6 +309,7 @@ export const NewSaleView: React.FC<NewSaleViewProps> = ({ setActiveTab, preselec
       }
 
       const res = await createSale({
+        schemeWorker,
         productId: selectedProductId,
         quantity: saleQuantity,
         customerId: finalCustId,
@@ -1292,6 +1295,7 @@ export const NewSaleView: React.FC<NewSaleViewProps> = ({ setActiveTab, preselec
             )}
 
             {/* Submit Button */}
+          <SchemeWorkerField value={schemeWorker} onChange={setSchemeWorker} />
             <button
               type="submit"
               disabled={isSubmitting || !selectedProduct}

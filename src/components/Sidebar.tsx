@@ -51,6 +51,7 @@ export type NavTab =
   | 'calendar'
   | 'payments'
   | 'expenses'
+  | 'scheme'
   | 'daily_reports'
   | 'financial_reports'
   | 'product_profitability'
@@ -253,6 +254,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, isOpe
           id: 'payments',
           label: language === 'ur' ? 'ادائیگیوں کا لیجر' : 'Payments Ledger',
           icon: CreditCard,
+          visible: hasPermission('canViewFinancials'),
+        },
+        {
+          id: 'scheme',
+          label: language === 'ur' ? 'لیبر اسکیم' : 'Labour Scheme',
+          icon: Receipt,
           visible: hasPermission('canViewFinancials'),
         },
         {

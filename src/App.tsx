@@ -14,6 +14,7 @@ import { Crown, ShieldAlert, CloudUpload, X } from 'lucide-react';
 
 // Each screen is downloaded when first needed, so the app opens quickly
 const viewLoaders = {
+  SchemeView: () => import('./views/SchemeView'),
   DashboardView: () => import('./views/DashboardView'),
   InventoryView: () => import('./views/InventoryView'),
   CategoriesView: () => import('./views/CategoriesView'),
@@ -65,6 +66,8 @@ const WorkshopAndTrialsView = lazy(() => viewLoaders.WorkshopAndTrialsView().the
 const StaffView = lazy(() => viewLoaders.StaffView().then((m) => ({ default: m.StaffView })));
 const SettingsView = lazy(() => viewLoaders.SettingsView().then((m) => ({ default: m.SettingsView })));
 const StorefrontView = lazy(() => viewLoaders.StorefrontView().then((m) => ({ default: m.StorefrontView })));
+
+const SchemeView = lazy(() => viewLoaders.SchemeView().then((m) => ({ default: m.SchemeView })));
 
 // Fetch the remaining screens quietly after start-up, so switching between them is instant
 window.setTimeout(() => {
@@ -316,6 +319,8 @@ const MainLayout: React.FC = () => {
         return <CalendarView />;
       case 'payments':
         return <PaymentsView />;
+      case 'scheme':
+        return <SchemeView />;
       case 'expenses':
         return <ExpensesView />;
       case 'daily_reports':
