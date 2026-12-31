@@ -136,7 +136,7 @@ async function captureRaw(element: HTMLElement): Promise<Blob> {
   try {
     const blob = await toBlob(element, {
       pixelRatio: 2,
-      backgroundColor: getComputedStyle(element).backgroundColor,
+      backgroundColor: '#FFFFFF',
       cacheBust: true,
       fontEmbedCSS,
       skipFonts: fontEmbedCSS.length === 0,
@@ -150,44 +150,63 @@ async function captureRaw(element: HTMLElement): Promise<Blob> {
   }
 }
 
-const A4 = { width: 794, height: 1123 };
+const PAGE_PX: Record<string, { width: number; height: number }> = {
+  a4: { width: 794, height: 1123 },
+  letter: { width: 816, height: 1056 },
+  a5: { width: 559, height: 794 },
+};
 
-/** The bill laid out at A4 width and placed on one A4 sheet, whatever the screen size. */
-export async function captureInvoicePngBlob(element: HTMLElement): Promise<Blob> {
-  if (element.offsetWidth > 0 && element.offsetWidth < 320) return captureRaw(element); // 80mm roll keeps its own shape
+/**
+ * Lays the bill out so that it has the exact shape of the paper: short bills are stretched
+ * to the full height, long bills get a wider layout (then scaled down) instead of side gaps.
+ * `zoom` scales that layout to the real paper width. Call `restore` when finished.
+ */
+export function fitBillToPage(element: HTMLElement, paperSize: InvoicePaperSize = 'a4') {
+  const page = PAGE_PX[paperSize] || PAGE_PX.a4;
+  const ratio = page.height / page.width;
   const before = element.getAttribute('style');
-  const ratio = A4.height / A4.width;
-  let raw: Blob;
-  try {
-    // Widen the layout until everything fits one A4 shape, then stretch it to exactly that shape
-    let width = A4.width;
-    for (let i = 0; i < 6; i += 1) {
-      element.style.width = element.style.minWidth = element.style.maxWidth = `${width}px`;
-      const height = element.scrollHeight;
-      if (height <= width * ratio) break;
-      width = Math.ceil(width * Math.sqrt(height / (width * ratio))) + 4;
-    }
-    element.style.minHeight = element.style.height = `${Math.round(width * ratio)}px`;
-    raw = await captureRaw(element);
-  } finally {
-    if (before === null) element.removeAttribute('style');
-    else element.setAttribute('style', before);
+  element.classList.add('bill-page');
+
+  let width = paperSize === 'letter' ? 816 : 794;
+  const setWidth = () => {
+    element.style.width = element.style.minWidth = element.style.maxWidth = `${width}px`;
+  };
+  setWidth();
+  while (element.offsetHeight > width * ratio && width < 1800) {
+    width += 16;
+    setWidth();
   }
-  const image = await createImageBitmap(raw);
-  const canvas = document.createElement('canvas');
-  canvas.width = A4.width * 2;
-  canvas.height = A4.height * 2;
-  canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
-  return new Promise((resolve, reject) =>
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Could not generate invoice image.'))), 'image/png')
-  );
+  element.style.minHeight = `${Math.floor(width * ratio) - 4}px`;
+
+  return {
+    zoom: page.width / width,
+    restore: () => {
+      element.classList.remove('bill-page');
+      if (before === null) element.removeAttribute('style');
+      else element.setAttribute('style', before);
+    },
+  };
+}
+
+/** The bill filling one full page, whatever the screen size. */
+export async function captureInvoicePngBlob(
+  element: HTMLElement,
+  paperSize: InvoicePaperSize = 'a4'
+): Promise<Blob> {
+  if (element.offsetWidth > 0 && element.offsetWidth < 320) return captureRaw(element); // 80mm roll keeps its own shape
+  const { restore } = fitBillToPage(element, paperSize);
+  try {
+    return await captureRaw(element);
+  } finally {
+    restore();
+  }
 }
 
 export async function captureInvoicePdfBlob(
   element: HTMLElement,
   paperSize: InvoicePaperSize = 'a4'
 ): Promise<Blob> {
-  const pngBlob = await (paperSize === 'thermal_80mm' ? captureRaw(element) : captureInvoicePngBlob(element));
+  const pngBlob = await (paperSize === 'thermal_80mm' ? captureRaw(element) : captureInvoicePngBlob(element, paperSize));
   const dataUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onloadend = () => resolve(String(reader.result || ''));

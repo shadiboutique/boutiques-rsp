@@ -121,7 +121,8 @@
     padding: 20px !important;
   }
 
-  .printable-document * {
+  /* the bill keeps its own colours and gold borders */
+  .printable-document *:not(#printable-invoice-sheet, #printable-invoice-sheet *) {
     color: #111111 !important;
     border-color: #DDDDDD !important;
   }
@@ -330,23 +331,46 @@ html[data-theme] .neo-auth .grid.grid-cols-3 > button.shadow-sm { background: #4
 
 .screen-loading { width: 34px; height: 34px; margin: 20vh auto; border-radius: 50%; border: 3px solid rgba(128,128,128,.25); border-top-color: var(--color-accent, #C6A15B); animation: spin .7s linear infinite; }
 
-/* ===== Bill: fills one page, fixed colours whatever theme the app uses ===== */
-#printable-invoice-sheet { --color-white: #f7f3e6; --color-black: #1f2d27; --color-zinc-100: #f1ecdc; --color-zinc-200: #e6dfcb; --color-zinc-300: #d8cfb6; --color-zinc-400: #bfb394; --color-zinc-500: #6f7a70; --color-zinc-600: #55645b; --color-zinc-700: #3d4d44; --color-zinc-800: #2b3b33;
-  display: flex; flex-direction: column; padding-bottom: 0 !important; background: #f7f3e6 !important; color: #1f2d27 !important; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 15px; }
-#printable-invoice-sheet > * { flex-shrink: 0; }
-#printable-invoice-sheet > :first-child { flex-direction: column !important; align-items: center !important; text-align: center; border-color: #b59a58 !important; }
-#printable-invoice-sheet > :first-child * { justify-content: center; text-align: center; }
-#printable-invoice-sheet h1, #printable-invoice-sheet h2 { color: #22352c !important; -webkit-text-fill-color: #22352c; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; }
-#printable-invoice-sheet [class*="bg-"]:not(img):not(.bill-footer) { background: transparent !important; box-shadow: none !important; }
-#printable-invoice-sheet [class*="rounded"] { border-radius: 4px !important; }
-#printable-invoice-sheet [class*="border"] { border-color: #d8cfb6 !important; }
-#printable-invoice-sheet table { width: 100%; border-collapse: collapse; border: 1px solid #c9bb92; }
-#printable-invoice-sheet th { background: transparent !important; color: #22352c !important; -webkit-text-fill-color: #22352c; border-bottom: 1px solid #c9bb92; letter-spacing: .1em; text-transform: uppercase; }
-#printable-invoice-sheet tbody tr { border-bottom: 1px solid #e6dfcb; }
+/* ===== Bill: fixed premium colours, whatever theme the app uses ===== */
+#printable-invoice-sheet { --color-white: #fff; --color-black: #1d1215; --color-zinc-100: #f8f3ec; --color-zinc-200: #efe6da; --color-zinc-300: #e2d5c3; --color-zinc-400: #c9b79c; --color-zinc-500: #7d6f66; --color-zinc-600: #66574f; --color-zinc-700: #4a3c36; --color-zinc-800: #33262a;
+  background: #fff !important; color: #1d1215 !important; border: 3px double #b38b22; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
+#printable-invoice-sheet h1, #printable-invoice-sheet h2 { color: #641b2b !important; -webkit-text-fill-color: #641b2b; font-family: 'Cormorant Garamond', Georgia, serif; letter-spacing: .03em; }
+#printable-invoice-sheet table { border-collapse: separate; border-spacing: 0; border: 1px solid #e2d5c3; border-radius: 12px; overflow: hidden; width: 100%; }
+#printable-invoice-sheet thead, #printable-invoice-sheet thead tr, #printable-invoice-sheet th { background: #641b2b !important; color: #fbf3df !important; -webkit-text-fill-color: #fbf3df; }
+#printable-invoice-sheet tbody tr:nth-child(even) td { background: #fbf7f0; }
 #printable-invoice-sheet .bill-dress { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
-#printable-invoice-sheet .bill-photo { width: 110px; height: 143px; object-fit: cover; object-position: top; border: 1px solid #b59a58; border-radius: 4px !important; }
-#printable-invoice-sheet .bill-footer { margin: auto -100vw 0; padding: 22px 100vw; display: flex; justify-content: space-between; align-items: center; gap: 16px; background: #2f4a3d; color: #f3e7c4; }
-#printable-invoice-sheet .bill-footer div { flex: 1; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 3px; }
-#printable-invoice-sheet .bill-footer strong { font-size: 18px; letter-spacing: .08em; }
-#printable-invoice-sheet .bill-footer i { width: 56px; height: 74px; border: 1px solid #c9ad6a; outline: 1px solid #c9ad6a; outline-offset: -7px; background: repeating-linear-gradient(45deg, transparent 0 7px, rgba(201,173,106,.55) 7px 8px), repeating-linear-gradient(-45deg, transparent 0 7px, rgba(201,173,106,.55) 7px 8px); }
-#printable-invoice-sheet { overflow: hidden; }
+#printable-invoice-sheet .bill-photo { width: 120px; height: 156px; object-fit: cover; object-position: top; border-radius: 10px; border: 1px solid #b38b22; box-shadow: 0 0 0 3px #fbf3df; }
+
+/* ===== Bill on a full page (print, PDF, picture): same desktop layout on phone and PC ===== */
+#printable-invoice-sheet.bill-page { display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box; padding: 30px !important; margin: 0 auto; }
+#printable-invoice-sheet.bill-page > * { flex: none; }
+#printable-invoice-sheet.bill-page .bill-head { flex-direction: row; justify-content: space-between; align-items: center; }
+#printable-invoice-sheet.bill-page .bill-meta { text-align: right; flex: none; max-width: 46%; }
+#printable-invoice-sheet.bill-page .bill-info { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#printable-invoice-sheet.bill-page .bill-dress { flex-direction: row; align-items: center; gap: 14px; }
+#printable-invoice-sheet.bill-page .bill-photo { width: 96px; height: 125px; flex: none; }
+
+@media print {
+  html, body { margin: 0 !important; padding: 0 !important; overflow: visible !important; background: #fff !important; }
+  /* the on-screen popup height limit must not cut the printed bill */
+  .invoice-print-portal.fixed.inset-0 > div { max-height: none !important; max-width: none !important; overflow: visible !important; animation: none !important; translate: none !important; border-radius: 0 !important; }
+  #printable-invoice-sheet, #printable-invoice-sheet * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+#printable-invoice-sheet.bill-page .bill-totals { flex-direction: row; }
+#printable-invoice-sheet.bill-page .bill-totals > * { width: 50%; }
+@media print { .invoice-print-portal .printable-document #printable-invoice-sheet { border: 3px double #b38b22 !important; } }
+
+/* ===== Bill items as storefront-style photo cards ===== */
+#printable-invoice-sheet .bill-items-title { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: #641b2b; border-bottom: 2px solid #b38b22; padding-bottom: 4px; }
+#printable-invoice-sheet .bill-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+#printable-invoice-sheet .bill-card { width: calc((100% - 30px) / 4); min-width: 140px; border: 1px solid #ead3c8; border-radius: 14px; overflow: hidden; background: #fff; text-align: center; break-inside: avoid; }
+#printable-invoice-sheet .bill-cards-1 .bill-card { width: 210px; }
+#printable-invoice-sheet :is(.bill-cards-2, .bill-cards-3) .bill-card { width: 200px; }
+#printable-invoice-sheet .bill-card-photo { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; object-position: center; background: #f6ece6; }
+#printable-invoice-sheet .bill-card-body { padding: 8px 6px 10px; }
+#printable-invoice-sheet .bill-card-category { font-size: 9px; letter-spacing: .18em; text-transform: uppercase; color: #8a6a2f; }
+#printable-invoice-sheet .bill-card-name { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 15px; line-height: 1.15; text-transform: uppercase; color: #3a0d1b; margin-top: 2px; }
+#printable-invoice-sheet .bill-card-meta { font-size: 10px; color: #7d6f66; margin-top: 3px; }
+#printable-invoice-sheet .bill-card-old { font-size: 10px; color: #7d6f66; text-decoration: line-through; margin-top: 4px; }
+#printable-invoice-sheet .bill-card-price { font-size: 13px; font-weight: 800; color: #641b2b; margin-top: 2px; }
+#printable-invoice-sheet.bill-page > * { margin-top: 6px; margin-bottom: 6px; }

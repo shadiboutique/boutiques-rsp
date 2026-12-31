@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Booking, Sale, Payment, InvoicePaperSize } from '../types';
 import { useBoutique } from '../context/BoutiqueContext';
@@ -10,6 +10,7 @@ import {
   tryCopyImageBlobToClipboard,
   tryNativeFileShare,
   tryNativeBrowserPrint,
+  fitBillToPage,
 } from '../lib/invoiceExport';
 import {
   Printer,
@@ -84,7 +85,6 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
     sharedNatively: boolean;
   } | null>(null);
   const [shareError, setShareError] = useState<string | null>(null);
-  const [printZoomScale, setPrintZoomScale] = useState<number>(1);
 
   const bookingLineItems =
     booking?.items && booking.items.length > 0
@@ -101,6 +101,32 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
           },
         ]
       : [];
+
+  const billCards =
+    booking && bookingLineItems.length > 0
+      ? bookingLineItems.map((item: any) => {
+          const quantity = item.quantity || 1;
+          return {
+            name: item.productName,
+            image: item.productImage,
+            category: item.category,
+            size: item.size,
+            quantity,
+            standard: (item.defaultRentalPrice || 0) * quantity,
+            agreed: item.negotiatedRentalPrice || 0,
+          };
+        })
+      : [
+          {
+            name: sale?.productName || 'Bridal Dress Item',
+            image: sale?.productImage,
+            category: undefined as string | undefined,
+            size: undefined as string | undefined,
+            quantity: sale?.quantity || 1,
+            standard: sale?.defaultPrice || 0,
+            agreed: sale?.negotiatedPrice || 0,
+          },
+        ];
 
   const social = settings.socialLinks || {};
   const bank = settings.bankDetails || {};
@@ -167,43 +193,29 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
     };
   }, [printablePdfFallback]);
 
-  useLayoutEffect(() => {
-    if (!isOpen || isThermal || !invoiceBodyRef.current) {
-      setPrintZoomScale(1);
-      return;
-    }
-
-    const computeScale = () => {
+  // Print (button or Ctrl+P): fit the bill to the full page just before the dialog opens
+  useEffect(() => {
+    if (!isOpen || isThermal) return;
+    let restore: (() => void) | null = null;
+    const before = () => {
       const el = invoiceBodyRef.current;
-      if (!el) return;
-      const pageRatio =
-        activePaperSize === 'letter'
-          ? 263 / 200
-          : activePaperSize === 'a5'
-          ? 198 / 136
-          : 281 / 194; // usable A4 portrait ratio after margins
-      const targetHeight = el.clientWidth * pageRatio;
-      const contentHeight = el.scrollHeight;
-      if (targetHeight > 0 && contentHeight > targetHeight) {
-        const fitted = Math.max(0.55, Math.min(1, Number(((targetHeight - 6) / contentHeight).toFixed(3))));
-        setPrintZoomScale(fitted);
-      } else {
-        setPrintZoomScale(1);
-      }
+      if (!el || restore) return;
+      const fit = fitBillToPage(el, activePaperSize);
+      el.style.setProperty('zoom', String(fit.zoom));
+      restore = fit.restore;
     };
-
-    computeScale();
-    const raf = requestAnimationFrame(computeScale);
-    let ro: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(computeScale);
-      ro.observe(invoiceBodyRef.current);
-    }
+    const after = () => {
+      restore?.();
+      restore = null;
+    };
+    window.addEventListener('beforeprint', before);
+    window.addEventListener('afterprint', after);
     return () => {
-      cancelAnimationFrame(raf);
-      ro?.disconnect();
+      window.removeEventListener('beforeprint', before);
+      window.removeEventListener('afterprint', after);
+      after();
     };
-  }, [isOpen, isThermal, activePaperSize, itemCount, termLines.length, activeQrItems.length, hasBankDetails]);
+  }, [isOpen, isThermal, activePaperSize]);
 
   if (!isOpen) return null;
 
@@ -287,22 +299,10 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
     : 'p-7 sm:p-9 print:p-4';
 
   const getPageCssRule = () => {
-    const zoomRule =
-      !isThermal && printZoomScale < 1
-        ? `#printable-invoice-sheet { zoom: ${printZoomScale}; break-inside: avoid; page-break-inside: avoid; }`
-        : `#printable-invoice-sheet { break-inside: avoid; page-break-inside: avoid; }`;
-
-    switch (activePaperSize) {
-      case 'letter':
-        return `@media print { @page { size: letter portrait; margin: 6mm; } ${zoomRule} }`;
-      case 'a5':
-        return `@media print { @page { size: A5 portrait; margin: 5mm; } ${zoomRule} }`;
-      case 'thermal_80mm':
-        return '@media print { @page { size: 80mm auto; margin: 3mm; } }';
-      case 'a4':
-      default:
-        return `@media print { @page { size: A4 portrait; margin: 6mm; } ${zoomRule} }`;
-    }
+    if (isThermal) return '@media print { @page { size: 80mm auto; margin: 3mm; } }';
+    const size = activePaperSize === 'letter' ? 'letter' : activePaperSize === 'a5' ? 'A5' : 'A4';
+    // No page margin: the bill has its own inner padding and border
+    return `@media print { @page { size: ${size} portrait; margin: 0; } }`;
   };
 
   const formattedWhatsappDisplay = settings.whatsapp?.trim().startsWith('+')
@@ -316,7 +316,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
     setWaMenuOpen(false);
     try {
       if (type === 'png') {
-        const blob = await captureInvoicePngBlob(invoiceBodyRef.current);
+        const blob = await captureInvoicePngBlob(invoiceBodyRef.current, activePaperSize);
         triggerBlobDownload(blob, `${safeFileBase}.png`);
         const copied = await tryCopyImageBlobToClipboard(blob);
         setShareFeedback({
@@ -354,7 +354,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
       const filename = `${safeFileBase}.${type}`;
       const blob =
         type === 'png'
-          ? await captureInvoicePngBlob(invoiceBodyRef.current)
+          ? await captureInvoicePngBlob(invoiceBodyRef.current, activePaperSize)
           : await captureInvoicePdfBlob(invoiceBodyRef.current, activePaperSize);
 
       const file = new File([blob], filename, { type: mime });
@@ -648,7 +648,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
         >
           {/* Top Brand Header */}
           <div
-            className={`flex ${isThermal ? 'flex-col' : 'flex-col sm:flex-row'} justify-between items-start ${
+            className={`bill-head flex ${isThermal ? 'flex-col' : 'flex-col sm:flex-row'} justify-between items-start ${
               isThermal ? '' : 'sm:items-center'
             } ${isDenseBill ? 'pb-3 gap-2.5' : isCompactBill ? 'pb-4 gap-3' : 'pb-5 gap-4'} border-b-2 border-[#B38B22]/60`}
           >
@@ -690,7 +690,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
               </div>
             </div>
 
-            <div className="text-left sm:text-right">
+            <div className="bill-meta text-left sm:text-right">
               <span className={`inline-block ${isDenseBill ? 'px-2.5 py-1 text-[11px]' : 'px-3.5 py-1.5 text-xs'} rounded bg-[#F3E9C9] text-black border-2 border-[#B38B22] font-black font-cinzel tracking-wider print:border-black print:text-black print:bg-zinc-100`}>
                 {getDocTitle()}
               </span>
@@ -709,7 +709,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
           </div>
 
           {/* Customer & Event Details */}
-          <div className={`grid grid-cols-1 sm:grid-cols-2 ${isDenseBill ? 'gap-3 my-2.5 p-2.5' : isCompactBill ? 'gap-4 my-3.5 p-3' : 'gap-6 my-5 p-4'} rounded-xl bg-[#F7F5EE] border-2 border-zinc-300 print:bg-zinc-50 print:border-zinc-400`}>
+          <div className={`bill-info grid grid-cols-1 sm:grid-cols-2 ${isDenseBill ? 'gap-3 my-2.5 p-2.5' : isCompactBill ? 'gap-4 my-3.5 p-3' : 'gap-6 my-5 p-4'} rounded-xl bg-[#F7F5EE] border-2 border-zinc-300 print:bg-zinc-50 print:border-zinc-400`}>
             <div>
               <p className="text-[10px] uppercase font-black tracking-wider text-zinc-800 font-cinzel">Client Details</p>
               <p className={`${isDenseBill ? 'text-sm' : 'text-base'} font-black text-black mt-0.5`}>{customerName}</p>
@@ -742,7 +742,48 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
             )}
           </div>
 
-          {/* Product Items Table (No scrollbars - adapts row spacing automatically for long bookings) */}
+          {/* Items as photo cards (80mm POS keeps the narrow table below) */}
+          {!isThermal && (
+            <div className="my-3">
+              <div className="bill-items-title">
+                <span>Your Items</span>
+                {booking && (
+                  <span>
+                    Rental Period: {booking.rentalStartDate} to {booking.expectedReturnDate}
+                  </span>
+                )}
+              </div>
+              <div className={`bill-cards bill-cards-${Math.min(4, billCards.length)}`}>
+                {billCards.map((card, idx) => (
+                  <div key={idx} className="bill-card">
+                    {card.image ? (
+                      <img
+                        src={card.image}
+                        crossOrigin={card.image.startsWith('http') ? 'anonymous' : undefined}
+                        alt={card.name}
+                        className="bill-card-photo"
+                      />
+                    ) : (
+                      <div className="bill-card-photo" />
+                    )}
+                    <div className="bill-card-body">
+                      {card.category && <p className="bill-card-category">{card.category}</p>}
+                      <p className="bill-card-name">{card.name}</p>
+                      <p className="bill-card-meta">
+                        {card.size ? `Size ${card.size} • ` : ''}Qty: {card.quantity}
+                      </p>
+                      {card.standard > card.agreed && <p className="bill-card-old">{formatPKR(card.standard)}</p>}
+                      <p className="bill-card-price">
+                        {booking ? 'Rent' : 'Price'}: {formatPKR(card.agreed)}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {isThermal && (
           <div className={`${isDenseBill ? 'my-2.5' : isCompactBill ? 'my-3.5' : 'my-5'} w-full rounded-lg border-2 border-zinc-400 overflow-hidden`}>
             <table className="w-full text-left text-xs border-collapse">
               <thead className="bg-[#EFE4C2] text-black font-black uppercase font-cinzel text-[11px] border-b-2 border-[#B38B22] print:bg-zinc-200 print:text-black">
@@ -843,9 +884,10 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
               </tbody>
             </table>
           </div>
+          )}
 
           {/* Financial Breakdown Calculation */}
-          <div className={`flex flex-col sm:flex-row justify-between items-start ${isDenseBill ? 'my-2.5 gap-3' : isCompactBill ? 'my-3.5 gap-4' : 'my-5 gap-6'}`}>
+          <div className={`bill-totals flex flex-col sm:flex-row justify-between items-start ${isDenseBill ? 'my-2.5 gap-3' : isCompactBill ? 'my-3.5 gap-4' : 'my-5 gap-6'}`}>
             <div className={`w-full sm:w-1/2 ${isDenseBill ? 'p-2.5 space-y-1 text-[11px]' : isCompactBill ? 'p-3 space-y-1.5 text-xs' : 'p-4 space-y-2 text-xs'} rounded-xl border-2 border-zinc-300 bg-[#F7F5EE] print:bg-zinc-50 print:border-zinc-400`}>
               <p className="font-black text-black font-cinzel text-[11px] uppercase flex items-center gap-1.5">
                 <Shield className="w-3.5 h-3.5 text-[#6E500A]" />
@@ -1065,15 +1107,6 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
             </div>
           </div>
 
-                  <div className="bill-footer">
-            <i aria-hidden="true" />
-            <div>
-              <strong>Thank you for choosing {settings.businessName}</strong>
-              <span>{settings.address}</span>
-              <span>Phone: {settings.phone}</span>
-            </div>
-            <i aria-hidden="true" />
-          </div>
         </div>
       </div>
     </div>,
