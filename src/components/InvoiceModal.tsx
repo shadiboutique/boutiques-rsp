@@ -760,15 +760,13 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                   bookingLineItems.map((item, idx) => (
                     <tr key={`${item.productId}-${idx}`}>
                       <td className={`${isDenseBill ? 'px-2.5 py-1.5' : isCompactBill ? 'px-2.5 py-2' : 'px-2.5 sm:px-3.5 py-2.5'} font-semibold text-black align-middle`}>
-                        <div className="flex items-center gap-2 min-w-0">
+                        <div className="bill-dress">
                           {item.productImage && (
                             <img
                               src={item.productImage}
                               crossOrigin={item.productImage.startsWith('http') ? 'anonymous' : undefined}
                               alt={item.productName}
-                              className={`${
-                                isDenseBill ? 'w-7 h-7' : isCompactBill ? 'w-8 h-8' : 'w-10 h-10 sm:w-11 sm:h-11'
-                              } object-cover rounded border border-zinc-400 shrink-0`}
+                              className="bill-photo"
                             />
                           )}
                           <div className="min-w-0">
@@ -805,13 +803,13 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                 ) : (
                   <tr>
                     <td className="px-2.5 sm:px-3.5 py-3 font-semibold text-black align-top">
-                      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                      <div className="bill-dress">
                         {sale?.productImage && (
                           <img
                             src={sale.productImage}
                             crossOrigin={sale.productImage.startsWith('http') ? 'anonymous' : undefined}
                             alt="Dress"
-                            className="w-10 h-10 sm:w-11 sm:h-11 object-cover rounded border-2 border-zinc-400 shrink-0"
+                            className="bill-photo"
                           />
                         )}
                         <div className="min-w-0">
@@ -1067,6 +1065,15 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
             </div>
           </div>
 
+                  <div className="bill-footer">
+            <i aria-hidden="true" />
+            <div>
+              <strong>Thank you for choosing {settings.businessName}</strong>
+              <span>{settings.address}</span>
+              <span>Phone: {settings.phone}</span>
+            </div>
+            <i aria-hidden="true" />
+          </div>
         </div>
       </div>
     </div>,

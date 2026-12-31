@@ -297,6 +297,7 @@ export interface CustomOrderLog {
 }
 
 export interface CustomDressOrder {
+  scheme?: { worker: string; lines: { productId: string; name: string; price: number; rate: number; amount: number }[] };
   id: string;
   orderNumber: string; // e.g. SB-CST-101
   orderType: CustomOrderType; // 'rent' or 'sale'

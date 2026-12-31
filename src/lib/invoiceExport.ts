@@ -128,7 +128,7 @@ async function inlineOrSanitizeImages(root: HTMLElement): Promise<() => void> {
   };
 }
 
-export async function captureInvoicePngBlob(element: HTMLElement): Promise<Blob> {
+async function captureRaw(element: HTMLElement): Promise<Blob> {
   const [restore, fontEmbedCSS] = await Promise.all([
     inlineOrSanitizeImages(element),
     getSafeFontEmbedCSS(),
@@ -136,7 +136,7 @@ export async function captureInvoicePngBlob(element: HTMLElement): Promise<Blob>
   try {
     const blob = await toBlob(element, {
       pixelRatio: 2,
-      backgroundColor: '#FFFFFF',
+      backgroundColor: getComputedStyle(element).backgroundColor,
       cacheBust: true,
       fontEmbedCSS,
       skipFonts: fontEmbedCSS.length === 0,
@@ -150,11 +150,44 @@ export async function captureInvoicePngBlob(element: HTMLElement): Promise<Blob>
   }
 }
 
+const A4 = { width: 794, height: 1123 };
+
+/** The bill laid out at A4 width and placed on one A4 sheet, whatever the screen size. */
+export async function captureInvoicePngBlob(element: HTMLElement): Promise<Blob> {
+  if (element.offsetWidth > 0 && element.offsetWidth < 320) return captureRaw(element); // 80mm roll keeps its own shape
+  const before = element.getAttribute('style');
+  const ratio = A4.height / A4.width;
+  let raw: Blob;
+  try {
+    // Widen the layout until everything fits one A4 shape, then stretch it to exactly that shape
+    let width = A4.width;
+    for (let i = 0; i < 6; i += 1) {
+      element.style.width = element.style.minWidth = element.style.maxWidth = `${width}px`;
+      const height = element.scrollHeight;
+      if (height <= width * ratio) break;
+      width = Math.ceil(width * Math.sqrt(height / (width * ratio))) + 4;
+    }
+    element.style.minHeight = element.style.height = `${Math.round(width * ratio)}px`;
+    raw = await captureRaw(element);
+  } finally {
+    if (before === null) element.removeAttribute('style');
+    else element.setAttribute('style', before);
+  }
+  const image = await createImageBitmap(raw);
+  const canvas = document.createElement('canvas');
+  canvas.width = A4.width * 2;
+  canvas.height = A4.height * 2;
+  canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return new Promise((resolve, reject) =>
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Could not generate invoice image.'))), 'image/png')
+  );
+}
+
 export async function captureInvoicePdfBlob(
   element: HTMLElement,
   paperSize: InvoicePaperSize = 'a4'
 ): Promise<Blob> {
-  const pngBlob = await captureInvoicePngBlob(element);
+  const pngBlob = await (paperSize === 'thermal_80mm' ? captureRaw(element) : captureInvoicePngBlob(element));
   const dataUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onloadend = () => resolve(String(reader.result || ''));
@@ -191,7 +224,7 @@ export async function captureInvoicePdfBlob(
   }
 
   const pdfFormat: 'a4' | 'letter' | 'a5' = paperSize === 'letter' ? 'letter' : paperSize === 'a5' ? 'a5' : 'a4';
-  const margin = paperSize === 'a5' ? 6 : 8;
+  const margin = 0; // the A4 picture already has its own margins
 
   const pdf = new jsPDF({
     orientation: 'portrait',

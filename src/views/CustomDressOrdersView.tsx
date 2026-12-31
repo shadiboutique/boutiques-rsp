@@ -1,3 +1,4 @@
+import { SchemeWorkerField } from '../components/Scheme';
 import { AddCustomItem } from '../components/AddCustomItem';
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
@@ -86,6 +87,7 @@ export const CustomDressOrdersView: React.FC = () => {
     settings,
   } = useBoutique();
 
+  const [schemeWorker, setSchemeWorker] = useState('');
   const [activeFilter, setActiveFilter] = useState<'all' | 'rent' | 'sale' | 'in_production' | 'ready' | 'completed'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedOrder, setSelectedOrder] = useState<CustomDressOrder | null>(null);
@@ -263,6 +265,7 @@ export const CustomDressOrdersView: React.FC = () => {
     }
 
     const res = await createCustomOrder({
+      schemeWorker,
       orderType: formOrderType,
       customerId: formCustomerId,
       customerName: formCustomerName,
@@ -1444,6 +1447,7 @@ For inquiries, contact us at ${settings.phone || '+92 42 35748899'}. Thank you f
               </div>
 
               <AddCustomItem onAdd={handleAddCustomItem} />
+              <SchemeWorkerField value={schemeWorker} onChange={setSchemeWorker} />
 
               {/* Financials & Quotes */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

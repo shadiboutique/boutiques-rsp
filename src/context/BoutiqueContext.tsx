@@ -397,6 +397,7 @@ interface BoutiqueContextType {
 
   // Custom Orders Actions
   createCustomOrder: (orderData: {
+    schemeWorker?: string;
     orderType: 'rent' | 'sale';
     customerId: string;
     customerName: string;
@@ -3457,6 +3458,7 @@ export const BoutiqueProvider: React.FC<{ children: ReactNode }> = ({ children }
   };
 
   const createCustomOrder = async (orderData: {
+    schemeWorker?: string;
     orderType: 'rent' | 'sale';
     customerId: string;
     customerName: string;
@@ -3543,7 +3545,12 @@ export const BoutiqueProvider: React.FC<{ children: ReactNode }> = ({ children }
       staffName: currentUser.name,
     };
 
+    const schemeName = (orderData.schemeWorker || '').trim().replace(/\s+/g, ' ');
+    const schemeRate = Number((settings as any).schemeRate ?? 1);
     const newOrder: CustomDressOrder = {
+      scheme: schemeName
+        ? { worker: schemeName, lines: [{ productId: 'custom', name: orderData.dressName, price: orderData.agreedPrice, rate: schemeRate, amount: Math.round(orderData.agreedPrice * schemeRate) / 100 }] }
+        : undefined,
       id: orderId,
       orderNumber,
       orderType: orderData.orderType,
