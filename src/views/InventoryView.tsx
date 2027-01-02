@@ -1,3 +1,4 @@
+import { SortableImages } from '../components/SortableImages';
 import React, { useState } from 'react';
 import { useBoutique } from '../context/BoutiqueContext';
 import { Product, ProductStatus, AvailableFor, DressMeasurements, OutfitAccessory } from '../types';
@@ -118,6 +119,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({ onSellClick }) => 
       'https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?auto=format&fit=crop&w=800&q=80',
     ],
     imageUrlInput: '',
+    sections: [] as string[],
     notes: '',
   });
 
@@ -282,7 +284,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({ onSellClick }) => 
       }
       setFormData((prev) => ({
         ...prev,
-        images: [...uploaded, ...prev.images],
+        images: [...prev.images.filter((url) => !url.includes('images.unsplash.com')), ...uploaded],
       }));
     } catch (err) {
       const reason = err instanceof Error ? err.message : 'Unknown error';
@@ -319,6 +321,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({ onSellClick }) => 
         'https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?auto=format&fit=crop&w=800&q=80',
       ],
       imageUrlInput: '',
+      sections: [] as string[],
       notes: '',
     });
     setFormMeasurements({
@@ -360,6 +363,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({ onSellClick }) => 
       status: p.status,
       availableFor: p.availableFor,
       images: p.images || [],
+      sections: p.sections || [],
       imageUrlInput: '',
       notes: p.notes || '',
     });
@@ -406,6 +410,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({ onSellClick }) => 
       status: formData.status,
       availableFor: formData.availableFor,
       images: formData.images,
+      sections: formData.sections,
       measurements: formMeasurements,
       accessories: formAccessories,
       notes: formData.notes,
@@ -1128,6 +1133,26 @@ export const InventoryView: React.FC<InventoryViewProps> = ({ onSellClick }) => 
                   </select>
                 </div>
 
+                <div className="col-span-full">
+                  <p className="block text-zinc-400 mb-1 font-bold">Website par aur kin sections mein dikhayein</p>
+                  <div className="flex flex-wrap gap-2">
+                    {DRESS_QUICK_FILTERS.filter((f) => f.id !== 'ALL').map((f) => {
+                      const on = (formData.sections || []).includes(f.id);
+                      return (
+                        <button
+                          key={f.id}
+                          type="button"
+                          aria-pressed={on}
+                          onClick={() => setFormData((prev) => ({ ...prev, sections: on ? prev.sections.filter((x) => x !== f.id) : [...(prev.sections || []), f.id] }))}
+                          className={`px-3 py-2 rounded-lg border text-xs font-bold ${on ? 'bg-[#C5A85C] text-black border-[#C5A85C]' : 'border-zinc-700 text-zinc-300'}`}
+                        >
+                          {on ? '✓ ' : ''}{f.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 <div>
                   <label className="block text-zinc-400 mb-1 font-bold">Subcategory</label>
                   <input
@@ -1442,8 +1467,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({ onSellClick }) => 
                       if (formData.imageUrlInput.trim()) {
                         setFormData({
                           ...formData,
-                          images: [formData.imageUrlInput.trim(), ...formData.images],
+                          images: [...formData.images.filter((url) => !url.includes('images.unsplash.com')), formData.imageUrlInput.trim()],
                           imageUrlInput: '',
+      sections: [] as string[],
                         });
                       }
                     }}
@@ -1454,38 +1480,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({ onSellClick }) => 
                 </div>
 
                 {formData.images.length > 0 && (
-                  <div className="flex flex-wrap gap-2.5 pt-1">
-                    {formData.images.map((imgUrl, idx) => (
-                      <div
-                        key={idx}
-                        className="relative w-20 h-24 rounded-xl overflow-hidden border border-zinc-700 bg-zinc-900 group"
-                      >
-                        <CloudImage
-                          src={imgUrl}
-                          alt={`Dress ${idx + 1}`}
-                          className="w-full h-full object-cover"
-                        />
-                        {idx === 0 && (
-                          <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-[#C5A85C] text-black text-[9px] font-bold uppercase">
-                            Main
-                          </span>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setFormData({
-                              ...formData,
-                              images: formData.images.filter((_, i) => i !== idx),
-                            })
-                          }
-                          className="absolute top-1 right-1 p-0.5 rounded-full bg-black/80 text-rose-400 hover:text-rose-300 cursor-pointer"
-                          title="Remove photo"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
+                  <SortableImages images={formData.images} onChange={(images) => setFormData((prev) => ({ ...prev, images }))} />
                 )}
               </div>
 

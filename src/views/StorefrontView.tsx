@@ -256,12 +256,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
       ? `Assalam-o-Alaikum ${effectiveCatalog.businessName}! ${intentLine}`
       : wc.whatsappOrderPrefix ||
         `Assalam-o-Alaikum ${effectiveCatalog.businessName}! I am interested in booking/purchasing:`;
-    const pricePart = showPrices
-      ? ` (Rent: PKR ${(dress.defaultRentalPrice || 0).toLocaleString('en-PK')}${
-          dress.defaultSellingPrice ? ` / Purchase: PKR ${dress.defaultSellingPrice.toLocaleString('en-PK')}` : ''
-        })`
-      : '';
-    const msg = `${prefix}\n\n*${dress.name}*\nCode: ${dress.sku || dress.id}\nCategory: ${dress.category} • Size: ${dress.size}${pricePart}`;
+    const msg = `${prefix}\n\n*${dress.name}*\nCode: ${dress.sku || dress.id}\nCategory: ${dress.category} • Size: ${dress.size}`;
     return generateWhatsAppLink(effectiveCatalog.whatsapp || effectiveCatalog.phone || '923001234567', msg);
   };
 

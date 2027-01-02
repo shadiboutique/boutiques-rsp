@@ -2000,6 +2000,7 @@ export const BoutiqueProvider: React.FC<{ children: ReactNode }> = ({ children }
         status: p.status,
         availableOn: availableFrom(p.id, bookings),
         availableFor: p.availableFor,
+        sections: p.sections || [],
         images: (p.images || []).filter((img) => !img.startsWith('data:') || img.length < 350_000),
       }));
 

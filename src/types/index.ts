@@ -121,6 +121,7 @@ export interface CollectionListValue {
 // 3. PRODUCT & INVENTORY
 // ==========================================
 export interface Product {
+  sections?: string[]; // extra website sections besides its own category
   id: string;
   sku?: string;
   name: string;

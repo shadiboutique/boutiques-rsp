@@ -72,5 +72,5 @@ export const matchesDressFilter = (product: Product, filterId: string): boolean 
     const text = `${product.category} ${product.subcategory} ${product.name}`.toUpperCase();
     return /BRIDAL|BARAT|WALIMA|VALIMA/.test(text);
   }
-  return dressKind(product) === f;
+  return dressKind(product) === f || !!(product as any).sections?.includes(f);
 };
